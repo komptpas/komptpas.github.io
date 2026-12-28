@@ -101,7 +101,8 @@ describe('feuilles et tableaux', () => {
     const journal = creerElement('journal', 'f', MODELES_JOURNAL[2]) as Journal;
     journal.lignes[0] = { libelle: 'Secret', debit: '500', 'libre:justification': 'Facture' };
     const modele = modeleDepuis({ ...journal, hauteurLigne: 38 }, 'Le mien');
-    expect(JSON.stringify(modele)).not.toMatch(/Secret|500|Facture/);
+    // L'identifiant, tiré au sort, peut contenir « 500 » par hasard.
+    expect(JSON.stringify({ ...modele, id: '' })).not.toMatch(/Secret|500|Facture/);
     const recree = creerElement('journal', 'f', modele) as Journal;
     expect(recree).toMatchObject({ hauteurLigne: 38, colonnes: journal.colonnes });
     expect(recree.lignes).toHaveLength(journal.lignes.length);
