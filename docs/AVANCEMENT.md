@@ -112,7 +112,7 @@
 - Aucun Mac n'était disponible chez GitHub ce jour-là.
 
 **Reste à faire** (voir [PUBLICATION.md](PUBLICATION.md))
-- Un vrai Mac, avec Safari et Chrome. Les conditions d'un Mac ont été simulées : touches Cmd, pincement du pavé tactile, sauvegarde faite sous Windows puis restaurée.
+- Sur un vrai Mac : le site fonctionne d'après son propriétaire (28 décembre 2026). Le détail des essais et le navigateur utilisé ne sont pas notés ; reste à confirmer la reprise d'une sauvegarde du PC.
 - Impression depuis Safari.
 
 ## Suite

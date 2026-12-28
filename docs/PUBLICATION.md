@@ -8,7 +8,8 @@ Le site est en ligne à l'adresse `https://komptpas.github.io/`. Une nouvelle ve
 - [x] Compte GitHub `komptpas` et dépôt public `komptpas.github.io` créés. Ne pas y mettre d'autre projet : il partagerait le même espace de stockage.
 - [x] Essais automatiques sur Firefox et sur WebKit, le moteur de Safari (25 décembre 2026).
 - [x] Raccourcis, zoom et sauvegarde essayés en simulant un Mac (25 décembre 2026).
-- [ ] Faire l'essai court ci-dessous sur un vrai Mac (obligatoire : le site doit y être pleinement utilisable). Le Mac peut servir de second ordinateur.
+- [x] Site ouvert et utilisé sur un vrai Mac (28 décembre 2026).
+- [ ] Sur ce Mac, restaurer une sauvegarde faite sur le PC.
 - [x] Essai avec NVDA, un lecteur d'écran, dans Edge (28 décembre 2026).
 - [x] Sauvegarde faite sur un ordinateur Windows, puis restaurée à l'identique sur un autre, avec Chrome et Firefox (ordinateurs prêtés par GitHub, données inventées, 28 décembre 2026).
 
