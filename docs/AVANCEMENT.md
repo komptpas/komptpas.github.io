@@ -105,11 +105,15 @@
 
 **Mise en ligne** : 28 décembre 2026, à l'adresse `https://komptpas.github.io/`, avant les essais ci-dessous, à la demande du propriétaire du projet.
 
+**Vérifié sur le site en ligne, avec des ordinateurs prêtés par GitHub** (dossier `essais`)
+- Sauvegarde faite dans Edge, restaurée à l'identique sur un autre ordinateur Windows avec Chrome 159 et Firefox 162 ; raccourcis, dessin, calculatrice, PDF, impression.
+- NVDA dans Edge : prénom, menu, titres, boîte de sauvegarde, compte en T au clavier.
+- Corrigé ensuite : page blanche en trop à l'impression dans Firefox.
+- Aucun Mac n'était disponible chez GitHub ce jour-là.
+
 **Reste à faire** (voir [PUBLICATION.md](PUBLICATION.md))
 - Un vrai Mac, avec Safari et Chrome. Les conditions d'un Mac ont été simulées : touches Cmd, pincement du pavé tactile, sauvegarde faite sous Windows puis restaurée.
-- Impression depuis Firefox et Safari.
-- Lecteur d'écran réel.
-- Second ordinateur physique (obligatoire).
+- Impression depuis Safari.
 
 ## Suite
 

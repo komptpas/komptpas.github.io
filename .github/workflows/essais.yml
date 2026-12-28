@@ -1,0 +1,64 @@
+# Essaie le site en ligne sur de vrais ordinateurs Windows et Mac prêtés par GitHub, avec des données inventées.
+# Démarre seulement quand une branche dont le nom commence par « essais » est envoyée.
+name: Essais Windows et Mac
+
+on:
+  push:
+    branches: ['essais**']
+    paths: ['essais/**', '.github/workflows/essais.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essais-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: node essais/navigateurs.mjs edge creer echange
+      - uses: actions/upload-artifact@v7
+        with:
+          name: depuis-windows
+          path: echange
+
+  # Un seul Mac pour les trois navigateurs : GitHub en a peu de libres.
+  mac:
+    needs: windows
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: depuis-windows
+          path: echange
+      - run: sudo safaridriver --enable
+      - run: node essais/navigateurs.mjs safari restaurer echange
+      - if: always()
+        run: node essais/navigateurs.mjs chrome restaurer echange
+      - if: always()
+        run: node essais/navigateurs.mjs firefox restaurer echange
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: depuis-mac
+          path: echange
+
+  autre-windows:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: depuis-windows
+          path: echange
+      - run: node essais/navigateurs.mjs chrome restaurer echange
+      - if: always()
+        run: node essais/navigateurs.mjs firefox restaurer echange

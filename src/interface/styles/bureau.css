@@ -1026,7 +1026,9 @@
   .fenetre,
   .bureau-outils,
   .feuille-entete,
-  .element-barre {
+  .element-barre,
+  /* Annonces des lecteurs d'écran : Firefox leur donnerait une page blanche. */
+  .bureau > .visuellement-cache {
     display: none !important;
   }
   .bureau,

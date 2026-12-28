@@ -1,0 +1,40 @@
+# Parcourt le site en ligne avec NVDA, un lecteur d'écran, sur un ordinateur Windows prêté par GitHub.
+# Démarre seulement quand une branche dont le nom commence par « essais » est envoyée.
+name: Essai du lecteur d'écran
+
+on:
+  push:
+    branches: ['essais**']
+    paths: ['essais/lecteur-ecran.mjs', '.github/workflows/lecteur-ecran.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  nvda:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # Les composants du site ne sont pas nécessaires : seul l'outil d'essai est installé, à côté de l'essai.
+      - run: |
+          etape() {
+            echo "== $*"
+            if ! "$@" > journal.txt 2>&1; then
+              cat journal.txt
+              echo "::error title=$1 $2 $3::$(tail -c 1800 journal.txt | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+              exit 1
+            fi
+            cat journal.txt
+          }
+          cd essais
+          etape npm install --prefix . --no-save --ignore-scripts @guidepup/guidepup@0.41.1
+          etape npx --yes @guidepup/setup@0.30.0 setup --ci
+          etape npx --yes @guidepup/setup@0.30.0 install nvda
+          etape node lecteur-ecran.mjs

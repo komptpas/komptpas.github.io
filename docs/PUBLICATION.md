@@ -9,8 +9,8 @@ Le site est en ligne à l'adresse `https://komptpas.github.io/`. Une nouvelle ve
 - [x] Essais automatiques sur Firefox et sur WebKit, le moteur de Safari (25 décembre 2026).
 - [x] Raccourcis, zoom et sauvegarde essayés en simulant un Mac (25 décembre 2026).
 - [ ] Faire l'essai court ci-dessous sur un vrai Mac (obligatoire : le site doit y être pleinement utilisable). Le Mac peut servir de second ordinateur.
-- [ ] Faire un essai avec un lecteur d'écran.
-- [ ] Faire l'essai sur un second ordinateur (obligatoire). La mise en ligne a été faite avant cet essai, à ta demande : fais-le avant de compter sur le site pour un long travail.
+- [x] Essai avec NVDA, un lecteur d'écran, dans Edge (28 décembre 2026).
+- [x] Sauvegarde faite sur un ordinateur Windows, puis restaurée à l'identique sur un autre, avec Chrome et Firefox (ordinateurs prêtés par GitHub, données inventées, 28 décembre 2026).
 
 ## Essai sur un second ordinateur
 
