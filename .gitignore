@@ -1,0 +1,8 @@
+node_modules/
+dist/
+
+# Contenus privés : jamais dans un dépôt public.
+prive/
+*.komptpas
+*.kpcours
+*.pdf

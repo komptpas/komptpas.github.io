@@ -1,0 +1,25 @@
+/* Valeurs de référence de l'identité KOMPT'PAS. Les contrastes sont vérifiés par tests/regles.test.ts. */
+:root {
+  --bordeaux: #7a1f2d;
+  --bordeaux-fonce: #5f1622;
+  --bordeaux-clair: #943443;
+  --brun: #7d5233;
+  --creme: #f8f4ec;
+  --ivoire: #fffdf8;
+  --blanc-casse: #f1ebe0;
+  --taupe: #665f57;
+  --gris-chaud: #d9d4cc;
+  --bord-champ: #8b8278;
+  --encre: #2b2320;
+  --vert: #35633f;
+  --ambre: #83520c;
+
+  --police-titre: 'Playfair Display Variable', Georgia, serif;
+  --police-texte: 'Inter Variable', system-ui, sans-serif;
+
+  /* Flèche des listes : la même dans tous les navigateurs. */
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%232b2320' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.500 4.500 3.500 3.500 3.500-3.500'/%3E%3C/svg%3E") no-repeat right 0.5rem center / 0.75rem;
+
+  --rayon: 0.5rem;
+  --largeur-menu: 16rem;
+}
