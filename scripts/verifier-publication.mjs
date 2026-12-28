@@ -4,9 +4,11 @@
  *   node scripts/verifier-publication.mjs
  *   node scripts/verifier-publication.mjs ../contenus-prives/comptabilite-b1.kpcours
  *
- * Avec un fichier de cours privé, ses textes sont aussi cherchés dans le site : à faire avant chaque publication.
+ * Les textes privés sont reconnus par leur empreinte, sans le fichier privé, qui ne quitte pas l'étudiant.
+ * Avec ce fichier, ils sont aussi cherchés mot à mot. Pour renouveler les empreintes : ajouter --empreintes.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const IGNORES = new Set(['node_modules', '.git']);
@@ -49,10 +51,22 @@ for (const f of fichiers.filter((x) => x.startsWith('src/contenus/') && x.endsWi
 
 if (!existsSync('dist/index.html')) defauts.push('dist : construis le site avant ce contrôle (npm run build)');
 
-const prive = process.argv[2];
+const normal = (t) => t.replace(/\\u([\da-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\s+/g, ' ');
+const publies = fichiers.filter((f) => TEXTE.test(f) && !f.startsWith('dist/pdfjs/')).map((f) => [f, normal(readFileSync(f, 'utf8'))]);
+
+const EMPREINTES = 'scripts/empreintes-privees.json';
+/** Empreinte des seuls lettres et chiffres : ni les guillemets ni la ponctuation ne la changent. */
+const empreinte = (t) => createHash('sha256').update(t.replace(/\\[nt]/g, ' ').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()).digest('hex');
+const connues = new Set(existsSync(EMPREINTES) ? JSON.parse(readFileSync(EMPREINTES, 'utf8')) : []);
+if (connues.size === 0) defauts.push(`${EMPREINTES} : liste absente ou vide`);
+for (const [f, contenu] of publies) {
+  for (const [texte] of contenu.matchAll(/"(?:[^"\\]|\\.){45,}"|'(?:[^'\\]|\\.){45,}'|`(?:[^`\\]|\\.){45,}`/g)) {
+    if (connues.has(empreinte(texte))) defauts.push(`${f} : texte privé reconnu « ${texte.slice(1, 40)}… »`);
+  }
+}
+
+const prive = process.argv.slice(2).find((a) => !a.startsWith('--'));
 if (prive) {
-  const normal = (t) => t.replace(/\\u([\da-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\s+/g, ' ');
-  const publies = fichiers.filter((f) => TEXTE.test(f) && !f.startsWith('dist/pdfjs/')).map((f) => [f, normal(readFileSync(f, 'utf8'))]);
   const phrases = new Set();
   const visiter = (v, cle) => {
     if (typeof v === 'string') {
@@ -63,6 +77,8 @@ if (prive) {
   // Les exercices seulement : un chapitre privé peut reprendre un texte publié par KOMPT'PAS.
   for (const m of paquet.matieres) for (const c of m.chapitres) for (const e of c.exercices ?? []) visiter(e.enonce, '');
   for (const p of phrases) for (const [f, contenu] of publies) if (contenu.includes(p)) defauts.push(`${f} : texte du fichier privé « ${p.slice(0, 50)}… »`);
+  if (process.argv.includes('--empreintes')) writeFileSync(EMPREINTES, `${JSON.stringify([...phrases].map(empreinte).sort(), null, 1)}\n`);
+  else if ([...phrases].some((p) => !connues.has(empreinte(p)))) defauts.push(`${EMPREINTES} : à renouveler avec --empreintes`);
   console.log(`${phrases.size} textes privés cherchés dans ${publies.length} fichiers.`);
 }
 

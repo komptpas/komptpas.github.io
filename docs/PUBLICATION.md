@@ -38,7 +38,7 @@ Sur un Mac, utilise `KOMPTPAS-Mac.zip` : les étapes sont dans son fichier `LISE
 
 1. Augmenter `version` dans `package.json` si le site a changé pour les étudiants.
 2. Enregistrer les modifications dans Git, puis envoyer la branche `code`.
-3. Lancer `node scripts/publier.mjs ../contenus-prives/comptabilite-b1.kpcours`. Les tests, la construction et le contrôle du contenu sont refaits ; une erreur bloque l'envoi.
+3. Envoyer la branche `code` : GitHub met le site en ligne lui-même (« Mise en ligne », onglet Actions), sans dépendre d'un ordinateur. Les tests, la construction et le contrôle du contenu sont refaits ; une erreur bloque l'envoi.
 
 La branche `code` contient le projet. La branche `main` contient le site construit : GitHub Pages la publie. Ne pas y écrire à la main.
 
