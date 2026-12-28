@@ -1,16 +1,16 @@
 # Publication
 
-Rien n'est publié automatiquement. Le site n'est mis en ligne que si tu le demandes.
+Le site est en ligne à l'adresse `https://komptpas.github.io/`. Une nouvelle version n'est publiée que si tu le demandes.
 
-## Avant la première publication
+## Vérifications
 
-- [x] Adresse choisie : `https://komptpas.github.io/`, sous réserve que le nom soit accepté à la création du compte. Les données de chaque étudiant sont liées à cette adresse : en changer oblige chacun à exporter puis restaurer une sauvegarde.
+- [x] Adresse choisie : `https://komptpas.github.io/`. Les données de chaque étudiant sont liées à cette adresse : en changer oblige chacun à exporter puis restaurer une sauvegarde.
 - [x] Compte GitHub `komptpas` et dépôt public `komptpas.github.io` créés. Ne pas y mettre d'autre projet : il partagerait le même espace de stockage.
 - [x] Essais automatiques sur Firefox et sur WebKit, le moteur de Safari (25 décembre 2026).
 - [x] Raccourcis, zoom et sauvegarde essayés en simulant un Mac (25 décembre 2026).
 - [ ] Faire l'essai court ci-dessous sur un vrai Mac (obligatoire : le site doit y être pleinement utilisable). Le Mac peut servir de second ordinateur.
 - [ ] Faire un essai avec un lecteur d'écran.
-- [ ] Faire l'essai sur un second ordinateur (obligatoire).
+- [ ] Faire l'essai sur un second ordinateur (obligatoire). La mise en ligne a été faite avant cet essai, à ta demande : fais-le avant de compter sur le site pour un long travail.
 
 ## Essai sur un second ordinateur
 
@@ -35,12 +35,11 @@ Sur un Mac, utilise `KOMPTPAS-Mac.zip` : les étapes sont dans son fichier `LISE
 
 ## Publier
 
-1. Augmenter `version` dans `package.json`.
-2. Lancer `npm test`, puis `npm run build`.
-3. Lancer `node scripts/verifier-publication.mjs ../contenus-prives/comptabilite-b1.kpcours`. Il doit répondre « Aucun contenu privé trouvé ».
-4. Envoyer le projet dans le dépôt GitHub. Le dossier `contenus-prives` n'en fait jamais partie.
-5. Dans le dépôt : **Settings > Pages > Source : GitHub Actions**.
-6. Onglet **Actions > Publier KOMPT'PAS > Run workflow**. Les tests et le contrôle du contenu sont relancés ; une erreur bloque la mise en ligne.
+1. Augmenter `version` dans `package.json` si le site a changé pour les étudiants.
+2. Enregistrer les modifications dans Git, puis envoyer la branche `code`.
+3. Lancer `node scripts/publier.mjs ../contenus-prives/comptabilite-b1.kpcours`. Les tests, la construction et le contrôle du contenu sont refaits ; une erreur bloque l'envoi.
+
+La branche `code` contient le projet. La branche `main` contient le site construit : GitHub Pages la publie. Ne pas y écrire à la main.
 
 ## À savoir
 

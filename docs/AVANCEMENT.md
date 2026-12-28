@@ -103,12 +103,13 @@
 - Note et reprise, import du syllabus et lecture du PDF, bureau, dessin, calculatrice, second onglet, examen, sauvegarde chiffrée et restauration identique, trois tailles d'écran.
 - Corrigé ensuite : aspect des listes déroulantes, textes d'exemple trop pâles, pastille du profil écrasée, montants alignés à droite dans les tableaux.
 
-**Reste à faire avant la publication** (voir [PUBLICATION.md](PUBLICATION.md))
+**Mise en ligne** : 28 décembre 2026, à l'adresse `https://komptpas.github.io/`, avant les essais ci-dessous, à la demande du propriétaire du projet.
+
+**Reste à faire** (voir [PUBLICATION.md](PUBLICATION.md))
 - Un vrai Mac, avec Safari et Chrome. Les conditions d'un Mac ont été simulées : touches Cmd, pincement du pavé tactile, sauvegarde faite sous Windows puis restaurée.
 - Impression depuis Firefox et Safari.
 - Lecteur d'écran réel.
 - Second ordinateur physique (obligatoire).
-- Création du compte GitHub `komptpas` (adresse choisie : `https://komptpas.github.io/`).
 
 ## Suite
 

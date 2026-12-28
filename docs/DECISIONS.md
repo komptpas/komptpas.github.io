@@ -41,7 +41,7 @@
 | Images d'annexes intégrées au fichier de cours, en PNG, JPEG ou WebP seulement | Aucun contact extérieur, aucun code caché dans une image |
 | Compte présent en T et en fiche : seul le plus complet est corrigé | Une erreur n'est jamais comptée deux fois |
 | Pages chargées à la demande, puis préparées après l'accueil | Premier affichage plus rapide, et pages disponibles même si la connexion se coupe ensuite |
-| Mise en ligne lancée à la main, précédée des tests et d'un contrôle du contenu | Rien ne se publie par accident |
+| Mise en ligne lancée à la main par `scripts/publier.mjs` (code dans la branche `code`, site construit dans `main`), précédée des tests et d'un contrôle du contenu | Rien ne se publie par accident |
 | Aucun calcul automatique dans le bureau | Le raisonnement appartient à l'étudiant ; l'équilibre se vérifie sur demande, jamais en examen |
 
 ## Format des cours `.kpcours` (version 1)
