@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { chargerEssai, commencer, devoiler, type Suivi } from '../../coordination/exercices';
+import { chargerEssai, commencer, devoiler, devoilerExercice, trouverExercice, type Suivi } from '../../coordination/exercices';
 import { useProfil } from '../../coordination/session';
 import type { ErreurEtudiant } from '../../donnees/modeles';
 import { NATURES } from '../../metier/correction/types';
 import { reduireA } from '../../metier/exercices/aide';
 import type { Exercice } from '../../metier/exercices/types';
-import { occurrences } from '../../metier/suivi/erreurs';
+import { exerciceDeBase, occurrences } from '../../metier/suivi/erreurs';
 import { FicheErreur } from '../composants/FicheErreur';
 import { Message } from '../composants/Message';
+import { SolutionComplete } from '../composants/SolutionComplete';
 import { dateCourte, messageErreur } from '../texte';
 import { cheminFiche, Filtre, SuiviIllisible, useGeneration, useSuivi } from './Exercices';
 
@@ -24,6 +25,7 @@ export function MesErreurs() {
       <div className="entete-page">
         <h1>Mes erreurs</h1>
         <p>Une erreur est corrigée quand tu réussis le même point dans un nouvel essai. Rien n'est jamais effacé.</p>
+        <p>La solution montre l'exercice corrigé en entier : elle compte donc comme vue pour toutes les erreurs de cet exercice.</p>
       </div>
       <nav className="onglets" aria-label="État des erreurs">
         <Link to="/erreurs" aria-current={corrigees ? undefined : 'page'}>
@@ -95,6 +97,8 @@ function UneErreur({ erreur, suivi, competence, recharger }: { erreur: ErreurEtu
   const naviguer = useNavigate();
   const generation = useGeneration();
   const [probleme, setProbleme] = useState('');
+  /** Exercice affiché en entier avec sa solution ; absent, elle est masquée. */
+  const [solution, setSolution] = useState<Exercice>();
   const { constat, exercice, tentativeId } = erreur;
   const correction = suivi.corrections.get(tentativeId);
   const origine = suivi.tentatives.find((t) => t.id === tentativeId);
@@ -111,19 +115,37 @@ function UneErreur({ erreur, suivi, competence, recharger }: { erreur: ErreurEtu
     const id = await commencer(enregistreur, choisi, { mode, ...(essai ? { origine: essai } : {}) });
     void naviguer(`/bureau/${id}${reprise && constat.elementId ? `?element=${constat.elementId}` : ''}`);
   };
+  const etape = correction?.revele[constat.cle] ?? 0;
+  const voirSolution = () =>
+    agir(async () => {
+      // Un exercice réduit à un seul point montre la solution de l'exercice d'origine.
+      const base = exerciceDeBase(exercice.id);
+      const complet = base === exercice.id ? exercice : ((await trouverExercice(suivi, profil.id, base)) ?? exercice);
+      await devoilerExercice(profil.id, exercice.id);
+      setSolution(complet);
+      recharger();
+    });
   return (
     <FicheErreur
       constat={constat}
-      etape={correction?.revele[constat.cle] ?? 0}
+      etape={etape}
       avancer={
         correction &&
-        ((etape) =>
-          agir(async () => {
-            await devoiler(profil.id, correction, etape, constat.cle);
-            recharger();
-          }))
+        ((suivante) =>
+          suivante >= 3
+            ? voirSolution()
+            : agir(async () => {
+                await devoiler(profil.id, correction, suivante, constat.cle);
+                recharger();
+              }))
       }
+      suite={solution && <SolutionComplete exercice={solution} sources={suivi.catalogue.sources} />}
     >
+      {(etape >= 3 || solution) && (
+        <button className="bouton" aria-expanded={!!solution} onClick={() => (solution ? setSolution(undefined) : voirSolution())}>
+          {solution ? "Masquer l'exercice corrigé" : "Voir l'exercice corrigé en entier"}
+        </button>
+      )}
       {aCorriger && (
         <>
           {!erreur.solutionVueLe && (

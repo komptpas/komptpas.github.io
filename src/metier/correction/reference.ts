@@ -5,6 +5,10 @@ import { CLES_RUBRIQUES, compteDe, mouvements, postesBilan, RUBRIQUES, soldes, t
 import type { Exercice } from '../exercices/types';
 import { ecrireMontant } from '../montants';
 
+/** Place donnée aux noms de comptes, pour qu'ils se lisent en entier. */
+const LARGEURS: Partial<Record<string, number>> = { date: 58, piece: 62, compte: 72, libelle: 350, debit: 94, credit: 94 };
+const LARGEUR_COMPTE = 355;
+
 export function travailDeReference({ resolution }: Exercice): ContenuBureau {
   let contenu: ContenuBureau = { feuilles: [nouvelleFeuille()], elements: [] };
   const poser = (element: Parameters<typeof ajouter>[1], hauteur: number) => {
@@ -24,6 +28,7 @@ export function travailDeReference({ resolution }: Exercice): ContenuBureau {
 
   if (resolution.travaux.includes('journal')) {
     const element = creerElement('journal', feuille) as Journal;
+    element.colonnes = element.colonnes.map((c) => ({ ...c, largeur: LARGEURS[c.role] ?? c.largeur }));
     element.lignes = resolution.operations.flatMap((operation, i): LigneJournal[] => [
       ...(i > 0 ? [{}] : []),
       // Les comptes débités sont écrits avant les comptes crédités.
@@ -53,6 +58,7 @@ export function travailDeReference({ resolution }: Exercice): ContenuBureau {
       const valeur = parCompte.get(compte.cle)!;
       element.numero = resolution.numerosExiges ? (compte.numeros[0] ?? '') : '';
       element.intitule = compte.intitule;
+      element.largeur = LARGEUR_COMPTE;
       element.lignes = Array.from({ length: Math.max(d.length, c.length) }, (_, i) => ({
         refD: d[i] ? `(${d[i].numero})` : '',
         debit: d[i] ? ecrireMontant(d[i].montant) : '',
@@ -68,6 +74,7 @@ export function travailDeReference({ resolution }: Exercice): ContenuBureau {
 
   if (resolution.travaux.includes('bilan')) {
     const element = creerElement('bilanSimple', feuille) as Bilan;
+    element.largeurMontant = 84;
     const postes = postesBilan(resolution);
     const cote = (nom: 'actif' | 'passif') => [
       ...CLES_RUBRIQUES.filter((r) => RUBRIQUES[r].cote === nom && postes.some((p) => p.rubrique === r)).flatMap((r) => {

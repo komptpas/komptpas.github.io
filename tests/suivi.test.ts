@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import publie from '../src/contenus/komptpas-b1.json';
 import { validerPaquet } from '../src/contenu/validation';
 import { Enregistreur } from '../src/coordination/enregistreur';
-import { basculerListe, chargerEssai, chargerSuivi, commencer, devoiler, exerciceDuCours, noterCorrigeLu, terminer, trouverExercice, conserverExercice } from '../src/coordination/exercices';
+import { basculerListe, chargerEssai, chargerSuivi, commencer, devoiler, devoilerExercice, exerciceDuCours, noterCorrigeLu, terminer, trouverExercice, conserverExercice } from '../src/coordination/exercices';
 import { appliquerOperations, lister, type Operation } from '../src/donnees/depot';
 import { creerProfil } from '../src/donnees/profils';
 import type { Tentative } from '../src/donnees/modeles';
@@ -162,6 +162,29 @@ describe('essais et erreurs', () => {
     expect(await etats(contexte.id)).toEqual(['aCorriger']);
     await essayer(contexte, capital(77));
     expect(await etats(contexte.id)).toEqual(['corrigee']);
+  });
+
+  it('compte la solution complète comme vue pour toutes les erreurs du même exercice, et pour lui seul', async () => {
+    const contexte = await preparer();
+    const exercice = capital();
+    const autre = exercice.resolution.questions.find((q) => q.id !== 'capital')!.id;
+    await essayer(contexte, exercice, autre);
+    await essayer(contexte, reduireA(exercice, 'reponse:capital')!, 'capital');
+    const ailleurs = MODELES.filter((m) => m.id !== 'bilan-capital').map((m) => genererExercice(m, m.difficultes[0]!, 3)).find((e) => typeof e.resolution.questions[0]?.attendu === 'number')!;
+    await essayer(contexte, ailleurs, ailleurs.resolution.questions[0]!.id);
+    const reduite = (await chargerSuivi(contexte.id)).erreurs.find((e) => e.constat.cle === 'reponse:capital')!;
+    expect(reduite.exercice.id).toContain('~');
+    await devoilerExercice(contexte.id, reduite.exercice.id);
+    const { erreurs, corrections } = await chargerSuivi(contexte.id);
+    const ouvertes = erreurs.filter((e) => e.etat === 'aCorriger' && e.exercice.famille === 'bilan-capital');
+    expect(ouvertes).toHaveLength(2);
+    const intactes = erreurs.filter((e) => e.exercice.famille === ailleurs.famille);
+    expect(intactes.length).toBeGreaterThan(0);
+    expect(intactes.every((e) => !e.solutionVueLe)).toBe(true);
+    for (const e of ouvertes) {
+      expect(e.solutionVueLe).toBeTruthy();
+      expect(corrections.get(e.tentativeId)!.revele[e.constat.cle]).toBe(3);
+    }
   });
 
   it('reprend un travail corrigé sans toucher à l’essai d’origine', async () => {

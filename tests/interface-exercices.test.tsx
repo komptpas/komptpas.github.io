@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { appliquerOperations, lister, type Operation } from '../src/donnees/depot';
 import type { Tentative } from '../src/donnees/modeles';
@@ -73,6 +73,24 @@ describe('exercices', () => {
     location.hash = '#/erreurs?etat=corrigees';
     await screen.findByRole('link', { name: 'Corrigées (1)' });
     expect(await screen.findByText(/Corrigée le/)).toBeTruthy();
+  });
+
+  it('montre dans Mes erreurs l’exercice corrigé en entier, pas seulement la question ratée', async () => {
+    const { questions } = await demarrer(/Pratique autonome/);
+    for (const q of questions) ecrire(q.intitule, q.id === 'capital' ? '12' : juste(q));
+    await clic("Valider l'exercice");
+    fireEvent.click((await screen.findAllByRole('button', { name: "Valider l'exercice" })).at(-1)!);
+    await screen.findByRole('heading', { level: 1, name: 'Correction' });
+    location.hash = '#/erreurs';
+    await screen.findByRole('heading', { level: 1, name: 'Mes erreurs' });
+    await clic('Voir directement la solution');
+    const entier = await screen.findByRole('region', { name: 'Exercice corrigé en entier' });
+    for (const q of questions) expect((within(entier).getByLabelText(q.intitule) as HTMLInputElement).value).toBe(juste(q));
+    await screen.findByText(/Tu as vu la solution/);
+    await clic("Masquer l'exercice corrigé");
+    expect(screen.queryByRole('region', { name: 'Exercice corrigé en entier' })).toBeNull();
+    await clic("Voir l'exercice corrigé en entier");
+    await screen.findByRole('region', { name: 'Exercice corrigé en entier' });
   });
 
   it('reprend exactement le travail et permet d’annuler', async () => {

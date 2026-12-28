@@ -18,7 +18,7 @@ import type { ReglagesBureau, TravailBureau } from '../metier/bureau/types';
 import { corriger } from '../metier/correction/corriger';
 import { MODELES } from '../metier/exercices/modeles';
 import type { Exercice } from '../metier/exercices/types';
-import { noterSolutionVue, suivreErreurs } from '../metier/suivi/erreurs';
+import { exerciceDeBase, noterSolutionVue, suivreErreurs } from '../metier/suivi/erreurs';
 import { resultatsParCompetence, suggerer } from '../metier/suivi/progression';
 import { chargerCatalogue } from './cours';
 import type { Enregistreur } from './enregistreur';
@@ -226,6 +226,18 @@ export async function devoiler(profilId: string, correction: CorrectionEnregistr
   const vues = etape >= 3 ? noterSolutionVue(await listerErreurs(profilId), correction.id, maintenant(), cle) : [];
   await appliquerOperations(profilId, [mettre('corrections', suivante), ...vues.map((e) => mettre('erreurs', e))]);
   return suivante;
+}
+
+/** L'exercice corrigé est montré en entier : toutes ses erreurs à corriger ont donc leur solution vue. */
+export async function devoilerExercice(profilId: string, exerciceId: string) {
+  const base = exerciceDeBase(exerciceId);
+  const liees = (await listerErreurs(profilId)).filter((e) => exerciceDeBase(e.exercice.id) === base);
+  for (const tentativeId of new Set(liees.map((e) => e.tentativeId))) {
+    const correction = await lire<CorrectionEnregistree>('corrections', profilId, tentativeId);
+    if (correction?.points && correction.erreurs.some((e) => (correction.revele[e.cle] ?? 0) < 3)) await devoiler(profilId, correction, 3);
+  }
+  const vues = (await listerErreurs(profilId)).filter((e) => exerciceDeBase(e.exercice.id) === base).flatMap((e) => noterSolutionVue([e], e.tentativeId, maintenant()));
+  if (vues.length > 0) await appliquerOperations(profilId, vues.map((e) => mettre('erreurs', e)));
 }
 
 /** Le corrigé a été lu dans le cours : les erreurs de cet exercice ne se corrigent plus par simple recopie. */

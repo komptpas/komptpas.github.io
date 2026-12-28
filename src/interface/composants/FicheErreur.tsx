@@ -4,7 +4,7 @@ import { NATURES, type Constat } from '../../metier/correction/types';
 const SUIVANTES = ['Voir un indice', 'Voir la méthode', 'Voir la solution'] as const;
 
 /** Une erreur expliquée par étapes : diagnostic, indice, méthode, puis solution. */
-export function FicheErreur({ constat, etape, avancer, premiere, children }: { constat: Constat; etape: number; avancer?: (etape: number) => void; premiere?: boolean; children?: ReactNode }) {
+export function FicheErreur({ constat, etape, avancer, premiere, suite, children }: { constat: Constat; etape: number; avancer?: (etape: number) => void; premiere?: boolean; suite?: ReactNode; children?: ReactNode }) {
   return (
     <article className="fiche-erreur">
       <h3>{constat.element}</h3>
@@ -70,6 +70,7 @@ export function FicheErreur({ constat, etape, avancer, premiere, children }: { c
         )}
         {children}
       </div>
+      {suite}
     </article>
   );
 }

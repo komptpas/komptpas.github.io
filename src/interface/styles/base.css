@@ -192,6 +192,9 @@ select {
   color: var(--taupe);
   opacity: 1;
 }
+input[type='range'] {
+  accent-color: var(--bordeaux);
+}
 input[type='radio'],
 input[type='checkbox'] {
   width: 1.125rem;

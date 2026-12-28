@@ -1,17 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { chargerEssai, chargerSuivi, commencer, devoiler } from '../../coordination/exercices';
 import { useProfil } from '../../coordination/session';
 import { useDonnees } from '../../coordination/useDonnees';
 import type { ContenuBureau } from '../../metier/bureau/types';
 import { noter } from '../../metier/correction/corriger';
-import { travailDeReference } from '../../metier/correction/reference';
 import type { Exercice } from '../../metier/exercices/types';
 import { AnnexesRelues } from '../bureau/Documents';
-import { Feuilles } from '../bureau/Feuilles';
 import { Blocs } from '../composants/Blocs';
 import { FicheErreur } from '../composants/FicheErreur';
 import { Message } from '../composants/Message';
+import { FeuillesRelues, FeuillesSolution } from '../composants/SolutionComplete';
 import { dateHeure, messageErreur, NOMS_MODES } from '../texte';
 import { cheminFiche, Classement, SuiviIllisible, useGeneration } from './Exercices';
 
@@ -25,6 +24,8 @@ function DetailCorrection({ id }: { id: string }) {
   const naviguer = useNavigate();
   const generation = useGeneration();
   const [erreur, setErreur] = useState('');
+  /** Augmente à chaque demande de la solution complète, pour y amener l'étudiant. */
+  const [demande, setDemande] = useState(0);
   const { etat, valeur, recharger } = useDonnees(async () => {
     await enregistreur.vider();
     const [essai, suivi] = await Promise.all([chargerEssai(profil.id, id), chargerSuivi(profil.id)]);
@@ -54,6 +55,7 @@ function DetailCorrection({ id }: { id: string }) {
     await devoiler(profil.id, correction, etape, cle);
     recharger();
   });
+  const voirSolution = () => void avancer(3).then(() => setDemande((n) => n + 1));
   const reprendre = () => agir(async () => {
     const element = correction.erreurs[0]?.elementId;
     const essaiId = await commencer(enregistreur, exercice, { calculatriceAutorisee: true, mode: examen ? 'autonome' : tentative.mode, origine: { tentative, travail } });
@@ -89,16 +91,16 @@ function DetailCorrection({ id }: { id: string }) {
       {correction.erreurs.length > 0 && (
         <section>
           <h2>Mes erreurs</h2>
-          <p>Cherche d'abord avec l'indice : tu retiendras mieux. Si tu affiches la solution, il faudra {exercice.generation ? 'réussir un exercice similaire' : "refaire l'exercice depuis le début, sans la regarder,"} pour que l'erreur soit corrigée.</p>
+          <p>Cherche d'abord avec l'indice : tu retiendras mieux. La solution montre l'exercice corrigé en entier. Si tu l'affiches, il faudra {exercice.generation ? 'réussir un exercice similaire' : "refaire l'exercice depuis le début, sans la regarder,"} pour que tes erreurs soient corrigées.</p>
           {!solutionVisible && (
             <div className="actions">
-              <button className="bouton-lien" onClick={() => void avancer(3)}>
+              <button className="bouton-lien" onClick={voirSolution}>
                 Afficher toute la correction détaillée
               </button>
             </div>
           )}
           {correction.erreurs.map((e, i) => (
-            <FicheErreur key={e.cle} constat={e} etape={correction.revele[e.cle] ?? 0} premiere={i === 0 && correction.erreurs.length > 1} avancer={(etape) => void avancer(etape, e.cle)} />
+            <FicheErreur key={e.cle} constat={e} etape={correction.revele[e.cle] ?? 0} premiere={i === 0 && correction.erreurs.length > 1} avancer={(etape) => (etape >= 3 ? voirSolution() : void avancer(etape, e.cle))} />
           ))}
         </section>
       )}
@@ -129,7 +131,7 @@ function DetailCorrection({ id }: { id: string }) {
 
       <section>
         <h2>Comparer mon travail et la solution</h2>
-        <Comparaison exercice={exercice} travail={travail.contenu} solution={solutionVisible} afficher={() => void avancer(3)} />
+        <Comparaison exercice={exercice} travail={travail.contenu} solution={solutionVisible} demande={demande} afficher={voirSolution} />
         <details>
           <summary>Relire l'énoncé</summary>
           <div className="corrige">
@@ -163,15 +165,18 @@ function DetailCorrection({ id }: { id: string }) {
   );
 }
 
-function Comparaison({ exercice, travail, solution, afficher }: { exercice: Exercice; travail: ContenuBureau; solution: boolean; afficher: () => void }) {
+function Comparaison({ exercice, travail, solution, demande, afficher }: { exercice: Exercice; travail: ContenuBureau; solution: boolean; demande: number; afficher: () => void }) {
   const [vue, setVue] = useState<'etudiant' | 'reference'>('etudiant');
   const [zoom, setZoom] = useState(0.56);
-  const montrer = (contenu: ContenuBureau, nom: string) => (
-    <div className="comparaison-feuilles" tabIndex={0} role="group" aria-label={nom}>
-      <Feuilles feuilles={contenu.feuilles.filter((f) => contenu.elements.some((e) => e.feuilleId === f.id))} contenu={contenu} compact zoom={zoom} questions={exercice.resolution.questions} />
-      {contenu.elements.length === 0 && <p>Aucun élément sur ces feuilles.</p>}
-    </div>
-  );
+  const titre = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (demande > 0 && solution) setVue('reference');
+  }, [demande, solution]);
+  useEffect(() => {
+    if (demande === 0 || !solution || vue !== 'reference') return;
+    titre.current?.focus({ preventScroll: true });
+    titre.current?.scrollIntoView({ block: 'start' });
+  }, [demande, solution, vue]);
   return (
     <>
       <div className="actions">
@@ -191,17 +196,14 @@ function Comparaison({ exercice, travail, solution, afficher }: { exercice: Exer
       <div className="comparaison" data-vue={vue}>
         <section>
           <h3>Mon travail</h3>
-          {montrer(travail, 'Mon travail')}
+          <FeuillesRelues exercice={exercice} contenu={travail} zoom={zoom} nom="Mon travail" />
         </section>
         <section>
-          <h3>Solution de référence</h3>
+          <h3 ref={titre} tabIndex={-1}>
+            Solution de référence
+          </h3>
           {solution ? (
-            <>
-              {montrer(travailDeReference(exercice), 'Solution de référence')}
-              <p className="discret">
-                {exercice.origine === 'cours' ? "Corrigé établi et vérifié par KOMPT'PAS, à partir de ton syllabus." : "Solution vérifiée par KOMPT'PAS."} Une autre présentation correcte est acceptée.
-              </p>
-            </>
+            <FeuillesSolution exercice={exercice} zoom={zoom} />
           ) : (
             <div className="bloc">
               <p>La solution est masquée pour te laisser chercher.</p>

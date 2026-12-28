@@ -5,7 +5,7 @@
 - Le site tutoie l'utilisateur partout, y compris dans les messages d'erreur.
 - Les contenus issus des syllabus vont dans un fichier privé importé par chaque utilisateur, jamais dans les fichiers publiés.
 - Génération d'exercices et bulle d'aide reposent sur des modèles et contenus préparés, sans IA.
-- Après consultation de la solution, une erreur n'est corrigée que par la réussite d'une variante ou, à défaut, de l'exercice refait depuis zéro sans revoir la solution.
+- Après consultation de la solution, une erreur n'est corrigée que par la réussite d'une variante ou, à défaut, de l'exercice refait depuis zéro sans revoir la solution. La solution montre toujours l'exercice corrigé en entier (demandé le 28 décembre 2026) ; elle compte donc comme vue pour toutes les erreurs de cet exercice.
 - Bureau numérique : comptes en T, fiches, journaux et bilans créés avec les outils sont corrigés. Dessins, stylet et texte libre ne le sont pas. Un élément marqué « Brouillon » est exclu.
 - Menu de dix entrées. Le bureau s'ouvre depuis un exercice, un examen ou « Notes et brouillons », sans menu latéral.
 - PCMN belge complet, avec source officielle et date de vérification.
