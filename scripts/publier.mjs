@@ -33,7 +33,7 @@ try {
   writeFileSync(join(dossier, '.nojekyll'), '');
   site('add', '-A');
   if (site('status', '--porcelain')) {
-    site('commit', '-q', '-m', `Site construit depuis ${version}`, '-m', 'Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>');
+    site('commit', '-q', '-m', `Site construit depuis ${version}`, '-m', git('log', '-1', '--format=%(trailers:key=Co-Authored-By)'));
     site('push', 'origin', 'HEAD:main');
     console.log(`Version ${version} envoyée. GitHub la met en ligne en une ou deux minutes.`);
   } else console.log('Le site en ligne est déjà à jour.');
