@@ -27,6 +27,7 @@ import {
   supprimerElements,
   supprimerFeuille,
   type Creation,
+  uneSeuleFenetre,
 } from '../../metier/bureau/contenu';
 import type { Crayon } from '../../metier/bureau/dessin';
 import { LARGEUR_FEUILLE, type Dessin, type ElementBureau, type EtatEnonce, type ModeleJournal, type TravailBureau, type VueBureau } from '../../metier/bureau/types';
@@ -205,7 +206,10 @@ function Espace({ tentative: initiale, note: noteInitiale, travail, documents, s
 
   const changerVue = useCallback(
     (changements: Partial<VueBureau>) => {
-      const suivante = { ...courant.current.vue, ...changements };
+      const fusion = { ...courant.current.vue, ...changements };
+      const suivante = window.matchMedia?.('(max-width: 40rem)').matches ? uneSeuleFenetre(courant.current.vue, fusion) : fusion;
+      // Sur téléphone, le panneau ouvert laisse aussi la place à la nouvelle fenêtre.
+      if (suivante !== fusion) setPanneau(null);
       courant.current.vue = suivante;
       setVue(suivante);
       enregistrer(lire());

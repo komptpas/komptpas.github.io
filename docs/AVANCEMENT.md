@@ -129,6 +129,28 @@
 
 **Reste à faire** : reprise d'une sauvegarde du PC sur le vrai Mac ; questions à poser au professeur.
 
+## Entraînements TVA, salaires et B2 (version 0.6.0, 29 décembre 2026)
+
+**Réalisé**
+- 17 modèles d'exercices : TVA, déclaration, salaires, amortissements, stocks et mois complet en B1 ; stocks, vente d'un bien, créances douteuses, provisions, reclassement, régularisation, affectation et dossier d'inventaire en B2.
+- Explications rédigées par KOMPT'PAS pour 4 chapitres B1 et 8 chapitres B2. Rien n'est repris des syllabus.
+- 10 examens préparés : 4 en B1, 6 en B2.
+- Ma progression : chapitres à ouvrir. Mes erreurs : 10 à la fois. Exercices : compétences proposées une fois le chapitre choisi.
+- Bureau sur téléphone : fenêtres en bas de l'écran, une seule ouverte à la fois.
+- Une erreur de calcul reportée sur plusieurs étapes ne compte plus qu'une fois.
+
+**Contrôle avant publication**
+- `tests/verification.test.ts` : 400 tirages pour chacun des 47 couples modèle et niveau, soit 18 800 exercices, recalculés depuis leur énoncé par un code séparé. Les 10 nouveaux examens aussi.
+- `tests/comptes.test.ts` : numéros acceptés et refusés. Règle et exceptions dans [COMPTES.md](COMPTES.md).
+- `essais/transfert.mjs` avec `ANCIEN` : profil créé en 0.5.2, mis à jour en 0.6.0, puis repris sur un second navigateur vierge qui se présente comme un Mac.
+- Corrigé : mauvais numéro du même groupe accepté, tolérance d'arrondi perdue dans les combinaisons, réponses de même nom mélangées dans une combinaison, bien revendu plus cher que neuf.
+- `tests/verification-anciens.test.ts` : même second calcul pour les neuf premiers types (400 tirages par niveau, 27 niveaux, 10 800 exercices) et les huit premiers examens, documents compris.
+- 0.5.2 et 0.6.0 comparées sur 824 exercices et plus de 11 000 copies justes ou fausses : seuls changent les numéros de comptes et les noms écrits sans numéro.
+- Corrigé : dates après le 31 janvier dans les longues synthèses et l'examen blanc 1, groupe d'un compte de correction refusé, compte mal numéroté annoncé « pas encore fait », nom exact sans numéro refusé.
+- Pas refait pour cette version : Safari et Firefox. L'essai sur un vrai Mac sera fait par l'étudiant après la publication.
+
+**À relire par une personne** : exercices avec le professeur. Les numéros suivent le PCMN belge. Pas de note de crédit dans les exercices de TVA : la convention du cours est incertaine.
+
 ## Suite
 
 | Phase | Contenu | État |

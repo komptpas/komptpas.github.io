@@ -1,6 +1,7 @@
 /** Relie ce que l'étudiant a écrit aux comptes et rubriques de l'exercice, en acceptant les formulations équivalentes. */
 import type { CleRubrique, CompteUtilise } from '../exercices/types';
 import { normaliser } from '../recherche';
+import { NUMEROS_OFFICIELS } from './numerosOfficiels';
 
 const MOTS_VIDES = new Set(['de', 'des', 'du', 'la', 'le', 'les', 'l', 'd', 'a', 'au', 'aux', 'et', 'en', 'un', 'une', 'sur', 'pour', 'compte', 'comptes', 'n']);
 const racines = (texte: string) =>
@@ -23,13 +24,46 @@ export function ressemblance(texte: string, noms: string[]): number {
 }
 export const nomsDe = (compte: { intitule: string; alias: string[] }) => [compte.intitule, ...compte.alias];
 
-/** 4001 est accepté pour 400 ; 40 l'est aussi, car il désigne le même groupe. */
-export const numeroCompatible = (saisi: string, attendus: string[]) =>
-  saisi.length >= 2 && attendus.some((numero) => saisi.startsWith(numero) || numero.startsWith(saisi));
+/** Chaque numéro publié, avec l'entrée qui porte son intitulé : 701 et 704 viennent tous deux de « 700-707 ». */
+const ENTREES = new Map(
+  NUMEROS_OFFICIELS.split(' ').flatMap((entree): [string, string][] => {
+    const [debut, fin = debut] = entree.split('-') as [string, string?];
+    return Array.from({ length: Number(fin) - Number(debut) + 1 }, (_, i) => [String(Number(debut) + i), entree]);
+  }),
+);
+/** Entrée du PCMN dont dépend un numéro : 4001 dépend de 400. */
+function entreeDe(numero: string): string {
+  for (let n = numero.length; n > 1; n--) {
+    const entree = ENTREES.get(numero.slice(0, n));
+    if (entree) return entree;
+  }
+  return '';
+}
+/** Compte qui se retire d'un actif (2409, 349, 409) : il ne se confond jamais avec cet actif. */
+const seRetire = (numero: string) => /^([23]\d+9|409|419|5[1-3]\d?9)/.test(numero);
+
+/**
+ * 4001 est accepté pour 400 ; 40 l'est aussi, car il désigne le même groupe. Quand la liste contient un compte
+ * précis et son groupe (« 620, 62 »), un autre compte du groupe est refusé si le PCMN lui donne un autre sens (621).
+ */
+export const numeroCompatible = (saisi: string, attendus: string[], intitule = '') =>
+  attendus.some((numero) => {
+    if (saisi === numero) return true;
+    if (saisi.length < 2) return false;
+    // « 24 Amortissements actés » : le groupe seul suffit si le nom dit bien qu'il s'agit du compte de correction.
+    if (seRetire(numero) && numero.startsWith(saisi)) return /amort|reduction/.test(normaliser(intitule));
+    if (seRetire(saisi) !== seRetire(numero)) return false;
+    if (numero.startsWith(saisi)) return true;
+    if (!saisi.startsWith(numero)) return false;
+    const precis = attendus.filter((n) => n !== numero && n.startsWith(numero));
+    if (precis.length === 0) return true;
+    const entree = entreeDe(saisi);
+    return entree.length <= numero.length || precis.some((n) => entreeDe(n) === entree);
+  });
 
 export function reconnaitreCompte(numero: string, intitule: string, comptes: CompteUtilise[]): CompteUtilise | undefined {
   const chiffres = numero.replace(/\D/g, '');
-  const candidats = chiffres ? comptes.filter((c) => numeroCompatible(chiffres, c.numeros)) : comptes;
+  const candidats = chiffres ? comptes.filter((c) => numeroCompatible(chiffres, c.numeros, intitule)) : comptes;
   const classes = candidats
     .map((compte) => ({
       compte,
@@ -40,6 +74,9 @@ export function reconnaitreCompte(numero: string, intitule: string, comptes: Com
   const premier = classes[0];
   if (!premier) return undefined;
   if (chiffres) return premier.compte;
+  // Sans numéro, le nom exact d'un compte l'emporte sur l'autre nom d'un compte voisin.
+  const exacts = comptes.filter((c) => normaliser(c.intitule) === normaliser(intitule));
+  if (exacts.length === 1) return exacts[0];
   return premier.score >= 0.5 && premier.score > (classes[1]?.score ?? 0) ? premier.compte : undefined;
 }
 

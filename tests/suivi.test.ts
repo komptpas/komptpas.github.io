@@ -20,6 +20,7 @@ import {
   nouvelleFeuille,
   supprimerElements,
   supprimerFeuille,
+  uneSeuleFenetre,
 } from '../src/metier/bureau/contenu';
 import type { Bilan, CompteT, ContenuBureau, TableauReponses } from '../src/metier/bureau/types';
 import { corriger, noter } from '../src/metier/correction/corriger';
@@ -38,6 +39,14 @@ const capital = (graine = 5) => genererExercice(modeleDe('bilan-capital')!, 2, g
 const rang = (contenu: ContenuBureau) => contenu.feuilles.map((f) => f.id);
 
 describe('bureau', () => {
+  it('ne garde qu’une fenêtre ouverte sur téléphone, sans perdre les autres réglages', () => {
+    const { vue } = bureauInitial(capital(), 'x');
+    const enonce = { ...vue.enonce, etat: 'agrandi' as const };
+    const avant = { ...vue, enonce, aide: { ...vue.aide, ouverte: false } };
+    const apres = uneSeuleFenetre(avant, { ...avant, aide: { ...avant.aide, ouverte: true } });
+    expect([apres.aide.ouverte, apres.enonce.etat, apres.enonce.x]).toEqual([true, 'ferme', enonce.x]);
+    expect(uneSeuleFenetre(avant, { ...avant, zoom: 2 })).toEqual({ ...avant, zoom: 2 });
+  });
   const feuille = nouvelleFeuille('blanche');
   const vide: ContenuBureau = { feuilles: [feuille], elements: [] };
 
@@ -92,6 +101,8 @@ describe('combinaisons et aide', () => {
   it('combine des compétences compatibles et refuse deux grands travaux', () => {
     expect(combinaisonPossible(['bilan-classer'])).toBe(false);
     expect(combinaisonPossible(['bilan-construire', 'journal-passer'])).toBe(false);
+    expect(combinaisonPossible(['tva-calculer', 'tva-journal'])).toBe(true);
+    expect(combinaisonPossible(['tva-calculer', 'b2-regularisation-choisir'])).toBe(false);
     for (let graine = 1; graine < 30; graine++) {
       const exercice = combinerExercices(['bilan-classer', 'comptes-solde', 'journal-passer'], 3, graine);
       expect(() => verifierExercice(exercice)).not.toThrow();

@@ -211,6 +211,7 @@ class Controle {
       if (q.choix !== undefined) textes(q.choix);
       if (typeof q.attendu === 'number') montant(q.attendu);
       else textes(q.attendu);
+      if (q.donnee !== undefined) exiger(Number.isSafeInteger(q.donnee), ou);
       if (q.formule !== undefined) {
         for (const terme of liste(q.formule, ou)) {
           const f = objet(terme, ou);

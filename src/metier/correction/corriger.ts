@@ -123,9 +123,11 @@ class Correcteur {
       }
       const parts = question.formule?.map((f) => ({ ...f, montant: montants.get(f.question) }));
       const cause = question.formule?.map((f) => fautes.get(f.question)).find(Boolean);
-      const calcule = parts?.every((p) => p.montant !== undefined) ? parts.reduce((t, p) => t + p.signe * p.montant!, 0) : undefined;
+      const calcule = parts?.every((p) => p.montant !== undefined) ? parts.reduce((t, p) => t + p.signe * p.montant!, question.donnee ?? 0) : undefined;
       if (cause && montant !== null && calcule === montant) {
         this.consequence(cause, cle, question.intitule, question.competence, `« ${question.intitule} » : ton calcul est cohérent avec cette erreur, mais le résultat change.`);
+        // Le calcul suivant peut encore reporter la même erreur.
+        fautes.set(question.id, cause);
         continue;
       }
       const nature = montant === null ? 'oubli' : Number.isNaN(montant) ? 'presentation' : 'calcul';
@@ -347,18 +349,22 @@ class Correcteur {
 
     for (const { cle, montant } of this.r.ouverture) {
       const attendu = attendus.find((m) => m.operation === 'ouverture' && m.cle === cle)!;
-      const trouvee = (parOperation.get('ouverture') ?? []).find((i) => i.cle === cle);
+      const ouvertes = parOperation.get('ouverture') ?? [];
+      const exacte = ouvertes.find((i) => i.cle === cle);
+      // Le montant est bien inscrit, mais dans un compte dont le numéro ne correspond pas.
+      const autreCompte = exacte ? undefined : ouvertes.find((i) => i.cle === undefined && i.montant === montant && /^\d/.test(i.etiquette));
+      const trouvee = exacte ?? autreCompte;
       const point = `ouverture:${cle}`;
       const element = `Ouverture du compte ${this.nom(cle)}`;
-      if (trouvee && trouvee.sens === attendu.sens && trouvee.montant === montant) {
+      if (exacte && exacte.sens === attendu.sens && exacte.montant === montant) {
         this.juste(point, element, 'comptes-ouvrir');
         continue;
       }
-      const constat = this.erreur('comptes', !trouvee ? 'oubli' : trouvee.montant !== montant ? 'montant' : 'sens', {
+      const constat = this.erreur('comptes', !trouvee ? 'oubli' : autreCompte ? 'compte' : trouvee.montant !== montant ? 'montant' : 'sens', {
         cle: point,
         element,
         reponse: trouvee ? decrire(trouvee) : absents.has(cle) ? "Ce compte n'est pas ouvert" : RIEN,
-        attendue: `${COTE[attendu.sens]} ${ecrireMontant(montant)}`,
+        attendue: autreCompte ? `${COTE[attendu.sens]} ${this.etiquette(compteDe(this.r, cle))} ${ecrireMontant(montant)}` : `${COTE[attendu.sens]} ${ecrireMontant(montant)}`,
         explication: `${this.nom(cle)} est un poste ${attendu.sens === 'D' ? "d'actif : il commence au débit" : 'de passif : il commence au crédit'}, avec le montant du bilan de départ.`,
         competence: 'comptes-ouvrir',
         elementId: trouvee?.elementId ?? parCle.get(cle)?.[0]?.id,

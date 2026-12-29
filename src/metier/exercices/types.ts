@@ -54,6 +54,8 @@ export interface Question {
   competence: string;
   /** Résultat calculé à partir d'autres réponses : permet de reconnaître une erreur reportée. */
   formule?: { question: string; signe: 1 | -1 }[];
+  /** Montant de l'énoncé qui s'ajoute à la formule, en centimes ; négatif s'il se retire. */
+  donnee?: number;
 }
 
 /** Élément de l'énoncé à ne pas reprendre dans le bilan. */
@@ -128,6 +130,8 @@ export interface Modele {
   chapitreIds: string[];
   competences: string[];
   difficultes: Difficulte[];
+  /** Seulement des réponses courtes : se combine librement avec un grand travail. */
+  courts?: true;
   generer: (alea: Alea, difficulte: Difficulte) => ContenuGenere;
 }
 

@@ -21,6 +21,7 @@ export function Examens() {
   const changer = (cle: keyof typeof VIDES) => (valeur: string) => setFiltres({ ...filtres, [cle]: valeur });
   const examens = suivi?.examens ?? [];
   const chapitres = (suivi?.catalogue.matieres ?? []).flatMap((m) => m.chapitres).filter((c) => examens.some((e) => e.chapitreIds.includes(c.id)));
+  const niveauDe = (id: string) => suivi!.catalogue.matieres.find((m) => m.chapitres.some((c) => c.id === id))!.niveau;
   const competences = chapitres.flatMap((c) => c.notions.flatMap((n) => n.competences)).filter((c) => examens.some((e) => e.competences.includes(c.id)));
   const visibles = examens.filter(
     (e) =>
@@ -50,7 +51,7 @@ export function Examens() {
               changer={changer('matiere')}
               options={suivi.catalogue.matieres.filter((m) => examens.some((e) => e.matiereId === m.id)).map((m) => [m.id, `${m.niveau} · ${m.titre}`])}
             />
-            <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={chapitres.map((c) => [c.id, `${c.numero}. ${c.titre}`])} />
+            <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={chapitres.map((c) => [c.id, `${niveauDe(c.id)} · ${c.numero}. ${c.titre}`])} />
             <Filtre nom="Compétence" valeur={filtres.competence} changer={changer('competence')} options={competences.map((c) => [c.id, c.intitule])} />
             <Filtre nom="Difficulté" valeur={filtres.difficulte} changer={changer('difficulte')} options={Object.entries(NIVEAUX_DIFFICULTE).filter(([d]) => examens.some((e) => e.difficulte === Number(d)))} />
             <Filtre nom="Durée" valeur={filtres.duree} changer={changer('duree')} options={Object.entries(DUREES).map(([id, [nom]]) => [id, nom])} />

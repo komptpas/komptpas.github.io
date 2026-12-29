@@ -15,6 +15,8 @@ import { cheminFiche, Filtre, SuiviIllisible, useGeneration, useSuivi } from './
 
 const PERIODES: [string, string][] = [['7', '7 derniers jours'], ['30', '30 derniers jours'], ['90', '3 derniers mois']];
 
+const PAR_PAGE = 10;
+
 export function MesErreurs() {
   const [parametres] = useSearchParams();
   const { etat, valeur: suivi, recharger } = useSuivi();
@@ -48,6 +50,7 @@ export function MesErreurs() {
 
 function Liste({ suivi, etat, competence, recharger }: { suivi: Suivi; etat: ErreurEtudiant['etat']; competence: string; recharger: () => void }) {
   const [filtres, setFiltres] = useState({ matiere: '', chapitre: '', competence, nature: '', periode: '', tri: '' });
+  const [montrees, setMontrees] = useState(PAR_PAGE);
   const toutes = suivi.erreurs.filter((e) => e.etat === etat);
   const { matieres } = suivi.catalogue;
   const chapitres = matieres.flatMap((m) => m.chapitres);
@@ -63,7 +66,10 @@ function Liste({ suivi, etat, competence, recharger }: { suivi: Suivi; etat: Err
         e.derniereLe >= depuis,
     )
     .sort((a, b) => b.derniereLe.localeCompare(a.derniereLe) * (filtres.tri === 'anciennes' ? -1 : 1));
-  const changer = (cle: keyof typeof filtres) => (valeur: string) => setFiltres({ ...filtres, [cle]: valeur });
+  const changer = (cle: keyof typeof filtres) => (valeur: string) => {
+    setFiltres({ ...filtres, [cle]: valeur });
+    setMontrees(PAR_PAGE);
+  };
   if (toutes.length === 0) {
     return etat === 'aCorriger' ? (
       <p>
@@ -89,10 +95,21 @@ function Liste({ suivi, etat, competence, recharger }: { suivi: Suivi; etat: Err
           </select>
         </label>
       </div>
+      <h2 className="visuellement-cache">{etat === 'aCorriger' ? 'Erreurs à corriger' : 'Erreurs corrigées'}</h2>
       {visibles.length === 0 && <p>Aucune erreur ne correspond à ces filtres.</p>}
-      {visibles.map((e) => (
+      {visibles.slice(0, montrees).map((e) => (
         <UneErreur key={e.id} erreur={e} suivi={suivi} competence={intitules.get(e.constat.competence)} recharger={recharger} />
       ))}
+      {visibles.length > montrees && (
+        <p className="actions">
+          <button className="bouton" onClick={() => setMontrees(montrees + PAR_PAGE)}>
+            Afficher {Math.min(PAR_PAGE, visibles.length - montrees)} erreurs de plus
+          </button>
+          <span className="discret">
+            {montrees} affichées sur {visibles.length}
+          </span>
+        </p>
+      )}
     </>
   );
 }

@@ -339,3 +339,27 @@ export function bureauInitial(exercice: Exercice, tentativeId: string, reglages:
     vue: vueInitiale(premiere, reglages, true),
   };
 }
+
+/** Sur téléphone, les fenêtres prennent la même place : en ouvrir une referme les autres, sans rien perdre. */
+export function uneSeuleFenetre(avant: VueBureau, apres: VueBureau): VueBureau {
+  const ouvertes = (v: VueBureau) => ({
+    enonce: v.enonce.etat !== 'ferme',
+    aide: v.aide.ouverte,
+    plan: v.plan.ouverte,
+    calculatrice: !!v.calculatrice?.ouverte,
+    documents: (v.documents ?? []).filter((d) => d.ouverte).map((d) => d.cle).join(),
+  });
+  const [a, b] = [ouvertes(avant), ouvertes(apres)];
+  const nouvelle = (Object.keys(b) as (keyof typeof b)[]).find((k) => b[k] && b[k] !== a[k]);
+  if (!nouvelle) return apres;
+  const documents = apres.documents ?? [];
+  const dernier = documents.findLast((d) => d.ouverte)?.cle;
+  return {
+    ...apres,
+    enonce: nouvelle === 'enonce' ? apres.enonce : { ...apres.enonce, etat: 'ferme' },
+    aide: { ...apres.aide, ouverte: nouvelle === 'aide' },
+    plan: { ...apres.plan, ouverte: nouvelle === 'plan' },
+    ...(apres.calculatrice ? { calculatrice: { ...apres.calculatrice, ouverte: nouvelle === 'calculatrice' } } : {}),
+    documents: documents.map((d) => (d.ouverte && (nouvelle !== 'documents' || d.cle !== dernier) ? { ...d, ouverte: false } : d)),
+  };
+}

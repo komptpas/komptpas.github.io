@@ -76,3 +76,7 @@
 - Les libellés sont comparés, mais jamais pénalisés automatiquement.
 - Examens : sans les documents importés ; plan comptable et calculatrice selon l'examen.
 - La progression compte les notions par état, sans pourcentage global.
+- Une combinaison d'exercices reste dans un même niveau et contient un seul grand travail ; les autres parties sont des réponses courtes.
+- Les explications publiées sont créées par `scripts/preparer-notions.mjs`, les examens par `scripts/preparer-examens.mjs`, à lancer dans cet ordre.
+- Dans les exercices B2, la vente d'un bien se fait sans TVA, et le taux d'ONSS patronale (25 %) est une donnée choisie pour l'exercice.
+- Les numéros de comptes sont ceux du PCMN belge. Règle, variantes et exceptions : [COMPTES.md](COMPTES.md).

@@ -17,7 +17,7 @@ export function MaProgression() {
     <>
       <div className="entete-page">
         <h1>Ma progression</h1>
-        <p>C'est toi qui décides où tu en es. Les résultats de tes exercices sont affichés à côté, sans jamais changer ton avis.</p>
+        <p>C'est toi qui décides où tu en es. Les résultats de tes exercices sont affichés à côté, sans jamais changer ton avis. Ouvre un chapitre pour voir ses notions.</p>
       </div>
       {etat.statut === 'erreur' && <SuiviIllisible />}
       {suivi && <Matieres suivi={suivi} />}
@@ -38,6 +38,8 @@ function Matieres({ suivi }: { suivi: Suivi }) {
     setObjectif(chapitreIds);
     enregistreur.programmer({ type: 'mettre', magasin: 'parametres', valeur: { id: 'objectif', chapitreIds } as Objectif });
   };
+  // Un seul chapitre à suivre : rien à replier.
+  const nombreChapitres = suivi.catalogue.matieres.flatMap((m) => m.chapitres).filter((c) => c.notions.length > 0).length;
   return suivi.catalogue.matieres.map((matiere) => {
     const chapitres = matiere.chapitres.filter((c) => c.notions.length > 0);
     return (
@@ -47,17 +49,21 @@ function Matieres({ suivi }: { suivi: Suivi }) {
         </h2>
         {chapitres.map((chapitre) => (
           <section key={chapitre.id} className="progression-chapitre">
-            <h3>
-              {chapitre.numero}. {chapitre.titre}
-            </h3>
-            <Resume chapitre={chapitre} etats={etats} />
-            <label className="option">
-              <input type="checkbox" checked={objectif.includes(chapitre.id)} onChange={(e) => viser(chapitre.id, e.target.checked)} />
-              <span>Ce chapitre fait partie de mon objectif actuel</span>
-            </label>
-            {chapitre.notions.map((notion) => (
-              <LigneNotion key={notion.id} notion={notion} chemin={`/cours/${matiere.id}/${chapitre.id}?vers=${notion.id}`} etat={etats.get(notion.id) ?? 'nonEtudiee'} changer={(e) => evaluer(notion.id, e)} suivi={suivi} />
-            ))}
+            <details className="progression-volet" open={suivi.objectif.includes(chapitre.id) || nombreChapitres === 1}>
+              <summary>
+                <h3>
+                  {chapitre.numero}. {chapitre.titre}
+                </h3>
+                <Resume chapitre={chapitre} etats={etats} />
+              </summary>
+              <label className="option">
+                <input type="checkbox" checked={objectif.includes(chapitre.id)} onChange={(e) => viser(chapitre.id, e.target.checked)} />
+                <span>Ce chapitre fait partie de mon objectif actuel</span>
+              </label>
+              {chapitre.notions.map((notion) => (
+                <LigneNotion key={notion.id} notion={notion} chemin={`/cours/${matiere.id}/${chapitre.id}?vers=${notion.id}`} etat={etats.get(notion.id) ?? 'nonEtudiee'} changer={(e) => evaluer(notion.id, e)} suivi={suivi} />
+              ))}
+            </details>
           </section>
         ))}
         {chapitres.length < matiere.chapitres.length && <p className="discret">Les autres chapitres s'ajouteront ici quand leurs explications seront rédigées.</p>}
@@ -68,7 +74,7 @@ function Matieres({ suivi }: { suivi: Suivi }) {
 
 function Resume({ chapitre, etats }: { chapitre: Chapitre; etats: Map<string, Etat> }) {
   const nombres = ETATS.map(([etat, nom]) => ({ nom, n: chapitre.notions.filter((notion) => (etats.get(notion.id) ?? 'nonEtudiee') === etat).length })).filter((e) => e.n > 0);
-  return <p className="discret">{nombres.map((e) => `${e.nom} : ${e.n}`).join(' · ')}</p>;
+  return <span className="discret">{nombres.map((e) => `${e.nom} : ${e.n}`).join(' · ')}</span>;
 }
 
 function LigneNotion({ notion, chemin, etat, changer, suivi }: { notion: Notion; chemin: string; etat: Etat; changer: (etat: Etat) => void; suivi: Suivi }) {

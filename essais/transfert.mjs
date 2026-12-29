@@ -4,10 +4,13 @@
  *   npm run build
  *   node essais/transfert.mjs [fichier.kpcours…]
  *
+ * Avec ANCIEN=<dossier d'une version précédente déjà construite>, le premier ordinateur commence avec cette version,
+ * puis se met à jour. Avec GARDER=<dossier>, la sauvegarde et les empreintes attendues y sont copiées.
+ *
  * Les profils du navigateur sont neufs et effacés à la fin : aucune donnée réelle n'est lue.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -37,10 +40,11 @@ const verifier = (nom, vrai, detail = '') => {
 };
 
 /** Un ordinateur : son navigateur, son dossier de téléchargement et son adresse du site. */
-async function ordinateur(nom, portSite, portEdge) {
+async function ordinateur(nom, portSite, portEdge, version) {
   const recus = join(dossier, `${nom}-recus`);
   mkdirSync(recus, { recursive: true });
-  lancer(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(portSite), '--strictPort', '--bypass-lock']);
+  const servir = (racine) => lancer(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', ...(racine ? ['--outDir', join(racine, 'dist')] : []), '--port', String(portSite), '--strictPort', '--bypass-lock']);
+  let serveur = servir(version);
   lancer(EDGE, ['--headless=new', `--remote-debugging-port=${portEdge}`, `--user-data-dir=${join(dossier, nom)}`, '--window-size=1366,900', '--no-first-run', 'about:blank']);
   await attendre(() => fetch(`http://localhost:${portSite}/`).then((r) => r.ok, () => false), 'site');
   const cibles = await attendre(() => fetch(`http://127.0.0.1:${portEdge}/json`).then((r) => r.json(), () => null), 'Edge');
@@ -57,6 +61,7 @@ async function ordinateur(nom, portSite, portEdge) {
   const cdp = (method, params = {}) => new Promise((ok, non) => { const id = ++n; attentes.set(id, (m) => (m.error ? non(new Error(m.error.message)) : ok(m.result))); ws.send(JSON.stringify({ id, method, params })); });
   await Promise.all(['Page', 'Runtime', 'DOM'].map((d) => cdp(`${d}.enable`)));
   await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: recus });
+  if (nom === 'mac') await cdp('Page.addScriptToEvaluateOnNewDocument', { source: "Object.defineProperty(Navigator.prototype, 'platform', { get: () => 'MacIntel' })" });
   const exec = async (f, ...args) => {
     const r = await cdp('Runtime.evaluate', { expression: `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
@@ -126,7 +131,17 @@ async function ordinateur(nom, portSite, portEdge) {
   };
   await cdp('Page.navigate', { url: `http://localhost:${portSite}/` });
   await pause(1200);
-  return { cdp, exec, cliquer, ecrire, deposer, aller, texte, ferme, donnees, sauvegarder, ouvrirSauvegarde, erreurs };
+  /** Comme une nouvelle publication : même adresse, même navigateur, nouveaux fichiers. */
+  const mettreAJour = async () => {
+    serveur.kill();
+    await pause(600);
+    serveur = servir();
+    await attendre(() => fetch(`http://localhost:${portSite}/`).then((r) => r.ok, () => false), 'site');
+    await cdp('Page.navigate', { url: 'about:blank' });
+    await cdp('Page.navigate', { url: `http://localhost:${portSite}/` });
+    await pause(1500);
+  };
+  return { mettreAJour, cdp, exec, cliquer, ecrire, deposer, aller, texte, ferme, donnees, sauvegarder, ouvrirSauvegarde, erreurs };
 }
 
 const pdf = join(dossier, 'invente.pdf');
@@ -144,7 +159,7 @@ const compte = (d) => Object.entries(d).map(([m, v]) => `${Object.keys(v).length
 const stable = (d) => JSON.stringify(Object.entries(d).sort().map(([m, v]) => [m, Object.entries(v).sort()]));
 
 try {
-  const [A, B] = await Promise.all([ordinateur('pc', 4181, 9341), ordinateur('mac', 4182, 9342)]);
+  const [A, B] = await Promise.all([ordinateur('pc', 4181, 9341, process.env.ANCIEN), ordinateur('mac', 4182, 9342)]);
   // Premier ordinateur : cours, PDF, un exercice corrigé, un exercice en cours et une feuille annotée.
   await A.ecrire("Comment t'appelles-tu", 'Essai');
   await A.cliquer('Créer mon profil');
@@ -177,6 +192,14 @@ try {
   await A.aller('#/erreurs');
   verifier('exercice vide : « Mes erreurs » reste vide', await A.exec(() => document.body.innerText.includes("Tu n'as aucune erreur à corriger")));
 
+  // Un exercice rempli au hasard : des erreurs entrent dans l'historique.
+  await ouvrir(A);
+  await A.exec(() => { for (const s of document.querySelectorAll('.feuille select')) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, s.options[1].value); s.dispatchEvent(new Event('change', { bubbles: true })); } });
+  await pause(500);
+  await valider(A);
+  await A.aller('#/erreurs');
+  verifier('exercice faux : les erreurs sont gardées', await A.exec(() => !document.body.innerText.includes("Tu n'as aucune erreur à corriger")));
+
   const enCours = await ouvrir(A);
   const saisie = await A.exec(() => { const s = document.querySelector('.feuille select'); if (!s) return null; const f = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; f.call(s, s.options[1].value); s.dispatchEvent(new Event('change', { bubbles: true })); return s.value; });
   await pause(1200);
@@ -200,6 +223,15 @@ try {
   const fichier = await A.sauvegarder(SECRET);
   verifier('sauvegarde complète et chiffrée', true, `${(statSync(fichier).size / 1e6).toFixed(1)} Mo, ${compte(avant)}`);
 
+  if (process.env.GARDER) {
+    copyFileSync(fichier, join(process.env.GARDER, 'essai.komptpas'));
+    writeFileSync(join(process.env.GARDER, 'attendu.json'), JSON.stringify({ secret: SECRET, donnees: avant, libre, enCours }));
+  }
+  if (process.env.ANCIEN) {
+    await A.mettreAJour();
+    verifier('mise à jour du site : données inchangées', stable(await A.donnees('Essai')) === stable(avant), compte(await A.donnees('Essai')));
+  }
+
   // Second ordinateur : navigateur vierge, autre adresse.
   await B.ouvrirSauvegarde("J'ai déjà une sauvegarde", fichier, SECRET);
   await B.cliquer('Restaurer dans un nouveau profil');
@@ -210,6 +242,16 @@ try {
   await B.aller(libre);
   await pause(600);
   verifier('bureau et annotation repris', await B.exec(() => [...document.querySelectorAll('input')].some((i) => i.value === 'Banque') && [...document.querySelectorAll('input')].some((i) => i.value.replace(/\s/g, ' ') === '1 234,56') && document.querySelectorAll('.dessins path').length === 1));
+  const cmdZ = async (modifiers) => { for (const type of ['rawKeyDown', 'keyUp']) await B.cdp('Input.dispatchKeyEvent', { type, key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers }); await pause(500); };
+  await B.exec(() => document.activeElement.blur());
+  const traits = () => B.exec(() => document.querySelectorAll('.element').length);
+  const depart = await traits();
+  for (const type of ['keyDown', 'keyUp']) await B.cdp('Input.dispatchKeyEvent', { type, key: 't', code: 'KeyT', windowsVirtualKeyCode: 84, ...(type === 'keyDown' ? { text: 't' } : {}) });
+  await pause(500);
+  const ajoute = await traits();
+  await B.exec(() => document.activeElement.blur());
+  await cmdZ(4);
+  verifier('Mac simulé : Cmd + Z annule', ajoute === depart + 1 && (await traits()) === depart, `${depart}, ${ajoute}, ${await traits()}`);
   await B.aller(enCours);
   await pause(600);
   verifier('exercice en cours repris', saisie !== null && (await B.exec((v) => [...document.querySelectorAll('.feuille select')].some((s) => s.value === v), saisie)), saisie ?? 'aucune case à choix');

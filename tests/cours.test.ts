@@ -72,8 +72,10 @@ describe('contenus de cours', () => {
   });
   it('réunit les chapitres de plusieurs fichiers sans doublon, dans l’ordre', () => {
     const seul = copie();
+    seul.matieres.length = 1;
     seul.matieres[0]!.chapitres.length = 1;
     const prive = copie();
+    prive.matieres.length = 1;
     prive.id = 'prive';
     const chapitre = prive.matieres[0]!.chapitres[0]!;
     prive.matieres[0]!.chapitres = [

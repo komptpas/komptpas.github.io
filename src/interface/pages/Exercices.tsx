@@ -121,6 +121,8 @@ function entrees(suivi: Suivi, categorie: Categorie): Entree[] {
   ];
 }
 
+/** Au-delà, la liste des compétences attend le choix d'un chapitre. */
+const COMPETENCES_MAX = 20;
 const FILTRES_VIDES = { niveau: '', matiere: '', chapitre: '', competence: '', difficulte: '', origine: '', statut: '' };
 
 function Catalogue({ suivi, categorie }: { suivi: Suivi; categorie: Categorie }) {
@@ -143,6 +145,7 @@ function Catalogue({ suivi, categorie }: { suivi: Suivi; categorie: Categorie })
   const niveauDe = (id: string) => (matieres.length > 1 ? `${matieres.find((m) => m.chapitres.some((c) => c.id === id))!.niveau} · ` : '');
   const utiles = chapitres.filter((c) => toutes.some((e) => e.chapitreIds.includes(c.id)));
   const competences = utiles.filter((c) => !filtres.chapitre || c.id === filtres.chapitre).flatMap((c) => c.notions.flatMap((n) => n.competences));
+  const pratiquees = competences.filter((c) => toutes.some((e) => e.competences.includes(c.id)));
   const changer = (cle: keyof typeof filtres) => (valeur: string) =>
     setFiltres({ ...filtres, [cle]: valeur, ...(cle === 'matiere' ? { chapitre: '', competence: '' } : cle === 'chapitre' ? { competence: '' } : {}) });
   return (
@@ -152,7 +155,7 @@ function Catalogue({ suivi, categorie }: { suivi: Suivi; categorie: Categorie })
         <Filtre nom="Niveau" valeur={filtres.niveau} changer={changer('niveau')} options={[...new Set(toutes.map((e) => e.niveau))].map((n) => [n, n])} />
         <Filtre nom="Matière" valeur={filtres.matiere} changer={changer('matiere')} options={matieres.map((m) => [m.id, `${m.niveau} · ${m.titre}`])} />
         <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={utiles.map((c) => [c.id, `${niveauDe(c.id)}${c.numero}. ${c.titre}`])} />
-        <Filtre nom="Compétence" valeur={filtres.competence} changer={changer('competence')} options={competences.filter((c) => toutes.some((e) => e.competences.includes(c.id))).map((c) => [c.id, c.intitule])} />
+        <Filtre nom="Compétence" valeur={filtres.competence} changer={changer('competence')} options={pratiquees.map((c) => [c.id, c.intitule])} attente={!filtres.chapitre && pratiquees.length > COMPETENCES_MAX ? "Choisis d'abord un chapitre" : undefined} />
         <Filtre nom="Difficulté" valeur={filtres.difficulte} changer={changer('difficulte')} options={Object.entries(NIVEAUX_DIFFICULTE)} />
         <Filtre nom="Origine" valeur={filtres.origine} changer={changer('origine')} options={[['cours', 'Cours'], ['genere', 'Généré']]} />
         <Filtre nom="Statut" valeur={filtres.statut} changer={changer('statut')} options={[...Object.entries(STATUTS), ['aRefaire', 'À refaire']]} />
@@ -210,13 +213,14 @@ export function BoutonGenerer({ modele, generer, depart }: { modele: Modele; gen
   );
 }
 
-export function Filtre({ nom, valeur, changer, options }: { nom: string; valeur: string; changer: (valeur: string) => void; options: [string, string][] }) {
+/** `attente` remplace une liste trop longue par ce qu'il faut choisir d'abord. */
+export function Filtre({ nom, valeur, changer, options, attente }: { nom: string; valeur: string; changer: (valeur: string) => void; options: [string, string][]; attente?: string }) {
   return (
     <label className="champ">
       <span className="etiquette">{nom}</span>
-      <select value={valeur} onChange={(e) => changer(e.target.value)}>
-        <option value="">Tout</option>
-        {options.map(([id, titre]) => (
+      <select value={valeur} disabled={!!attente} onChange={(e) => changer(e.target.value)}>
+        <option value="">{attente ?? 'Tout'}</option>
+        {!attente && options.map(([id, titre]) => (
           <option key={id} value={id}>
             {titre}
           </option>
@@ -241,6 +245,7 @@ function Composer({ suivi }: { suivi: Suivi }) {
     setChoix([ranges[0]!.id, ...(second ? [second.id] : [])]);
   };
   const possible = combinaisonPossible(choix);
+  const melange = new Set(cibles.filter((m) => choix.includes(m.id)).map((m) => m.matiereId)).size > 1;
   return (
     <section className="bloc">
       <h2>Composer une combinaison</h2>
@@ -252,12 +257,13 @@ function Composer({ suivi }: { suivi: Suivi }) {
             <input type="checkbox" checked={choix.includes(m.id)} onChange={(e) => setChoix(e.target.checked ? [...choix, m.id] : choix.filter((c) => c !== m.id))} />
             <span>
               {m.titre}
-              <small>{m.chapitreIds.map((id) => chapitres.find((c) => c.id === id)?.titre ?? id).join(', ')}</small>
+              <small>{m.niveau} · {m.chapitreIds.map((id) => chapitres.find((c) => c.id === id)?.titre ?? id).join(', ')}</small>
             </span>
           </label>
         ))}
       </fieldset>
-      {choix.length >= 2 && !possible && <p className="discret">Garde un seul grand travail (bilan, comptes en T ou journal) et ajoute des exercices courts. Pour enchaîner plusieurs grands travaux, choisis « Du journal au grand livre » ou une synthèse.</p>}
+      {choix.length >= 2 && melange && <p className="discret">Choisis des compétences d'un même niveau : B1 ou B2.</p>}
+      {choix.length >= 2 && !possible && !melange && <p className="discret">Garde un seul grand travail (bilan, comptes en T ou journal) et ajoute des exercices courts. Pour enchaîner plusieurs grands travaux, choisis « Du journal au grand livre » ou une synthèse.</p>}
       <div className="actions">
         <label className="actions">
           Difficulté

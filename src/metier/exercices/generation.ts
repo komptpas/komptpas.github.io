@@ -3,7 +3,7 @@ import { corriger } from '../correction/corriger';
 import { travailDeReference } from '../correction/reference';
 import { mouvements, postesBilan, RUBRIQUES, solde, soldes } from './comptabilite';
 import { modeleDe } from './modeles';
-import type { Alea, Difficulte, Exercice, Modele, Resolution } from './types';
+import type { Alea, Difficulte, Exercice, Modele, Question, Resolution } from './types';
 
 const ESSAIS = 60;
 
@@ -120,6 +120,7 @@ export function combinerExercices(ids: string[], difficulte: Difficulte, graine 
   if (structurees.length > 1) throw new Error('Ces compétences ne peuvent pas encore être réunies dans un seul exercice.');
   const socle = structurees[0]?.resolution ?? parties[0]!.resolution;
   const premiere = parties[0]!;
+  const tolerance = Math.max(0, ...parties.map((p) => p.resolution.tolerance ?? 0));
   return {
     ...premiere,
     id: `combinaison.${ids.join('+')}.${difficulte}.${graine}`,
@@ -135,18 +136,32 @@ export function combinerExercices(ids: string[], difficulte: Difficulte, graine 
     consigne: parties.map((p, i) => `Partie ${i + 1} : ${p.consigne}`).join(' '),
     methode: parties.flatMap((p, i) => p.methode.map((etape) => `Partie ${i + 1}. ${etape}`)),
     duree: parties.reduce((total, p) => total + p.duree, 0),
-    resolution: { ...socle, questions: parties.flatMap((p) => p.resolution.questions) },
+    resolution: { ...socle, questions: reunirQuestions(parties.map((p) => p.resolution.questions)), ...(tolerance ? { tolerance } : {}) },
     generation: { modeles: ids, graine },
   };
+}
+
+/** Deux parties peuvent nommer une réponse de la même façon (« net ») : la seconde est alors renommée, formules comprises. */
+function reunirQuestions(parties: Question[][]): Question[] {
+  const pris = new Set<string>();
+  return parties.flatMap((questions, i) => {
+    const renomme = new Map(questions.map((q) => [q.id, pris.has(q.id) ? `p${i + 1}-${q.id}` : q.id]));
+    for (const id of renomme.values()) pris.add(id);
+    return questions.map((q) => ({
+      ...q,
+      id: renomme.get(q.id)!,
+      ...(q.formule ? { formule: q.formule.map((f) => ({ ...f, question: renomme.get(f.question) ?? f.question })) } : {}),
+    }));
+  });
 }
 
 export const niveauProche = (modele: Modele, difficulte: Difficulte) =>
   modele.difficultes.reduce((a, b) => (Math.abs(b - difficulte) < Math.abs(a - difficulte) ? b : a));
 
-/** Une seule partie structurée (journal, comptes ou bilan) par combinaison ; les autres sont des questions. */
+/** Une seule partie structurée (journal, comptes ou bilan) par combinaison, dans une même matière ; les autres sont des questions. */
 export function combinaisonPossible(ids: string[]) {
-  const structures = ids.filter((id) => !['bilan-classer', 'bilan-capital', 'comptes-solde'].includes(id));
-  return ids.length >= 2 && structures.length <= 1;
+  const modeles = ids.map((id) => modeleDe(id));
+  return ids.length >= 2 && modeles.filter((m) => !m?.courts).length <= 1 && new Set(modeles.map((m) => m?.matiereId)).size === 1;
 }
 
 export const nouvelleGraine = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000_000;

@@ -5,15 +5,13 @@
 import type { Annexe, Bloc } from '../../contenu/types';
 import { ecrireMontant, euros } from '../montants';
 import { RUBRIQUES, sensNormal, solde, soldes } from './comptabilite';
+import { blocOperations, dansLeMois, deEntreprise, ENTREPRISES, liste, maj, METHODE_ECRITURE, renumeroter, texte, VIDE } from './outils';
 import { POSTES, postes, type ClePoste } from './postes';
 import type { Alea, CleRubrique, CompteUtilise, ContenuGenere, Difficulte, Intrus, LigneEcriture, Modele, OperationComptable, Question, Resolution, Sens } from './types';
+import { MODELES_SUITE } from './modelesSuite';
 
 const MATIERE = 'comptabilite-generale-b1';
 const commun = { version: 1, niveau: 'B1', matiereId: MATIERE } as const;
-const texte = (t: string): Bloc => ({ type: 'texte', texte: t });
-const liste = (elements: string[], ordonnee = false): Bloc => ({ type: 'liste', elements, ordonnee });
-
-const VIDE: Resolution = { comptes: [], ouverture: [], operations: [], intrus: [], questions: [], travaux: [], numerosExiges: false };
 
 export const COMPETENCES_BILAN: NonNullable<Resolution['competencesBilan']> = {
   classer: {
@@ -26,19 +24,6 @@ export const COMPETENCES_BILAN: NonNullable<Resolution['competencesBilan']> = {
   calculer: 'bilan-calculer-capital',
   construire: 'bilan-construire-complet',
 };
-
-const ENTREPRISES = [
-  { nom: "l'imprimerie Delvaux" },
-  { nom: 'la menuiserie Renard' },
-  { nom: 'le garage Mertens' },
-  { nom: "l'agence Horizon" },
-  { nom: 'la boulangerie Simon' },
-  { nom: "l'entreprise de jardinage Vertigo" },
-  { nom: 'le studio photo Claes' },
-  { nom: 'la société de nettoyage Brillant' },
-] as const;
-const maj = (t: string) => t[0]!.toUpperCase() + t.slice(1);
-const deEntreprise = (nom: string) => (nom.startsWith('le ') ? `du ${nom.slice(3)}` : `de ${nom}`);
 
 /* ---------- Classer les éléments ---------- */
 
@@ -84,6 +69,7 @@ const ELEMENTS: Element[] = [
 const classer: Modele = {
   ...commun,
   id: 'bilan-classer',
+  courts: true,
   titre: 'Classer les éléments du bilan',
   description: 'Choisis la bonne rubrique pour chaque élément du patrimoine.',
   categorie: 'cible',
@@ -189,6 +175,7 @@ function situation(alea: Alea, cles: ClePoste[]) {
 const capital: Modele = {
   ...commun,
   id: 'bilan-capital',
+  courts: true,
   titre: 'Retrouver le capital',
   description: "Calcule le total de l'actif, le total des dettes, puis le capital.",
   categorie: 'cible',
@@ -365,9 +352,6 @@ function tirerOperations(alea: Alea, nombre: number, choix: { productives: numbe
   }
   return operations;
 }
-const blocOperations = (operations: OperationComptable[]): Bloc =>
-  liste(operations.map((o) => `**(${o.numero})** ${o.date} : ${o.enonce}`));
-
 function blocSituation(titre: string, ouverture: Resolution['ouverture']): Bloc {
   const cote = (nom: 'actif' | 'passif') =>
     (Object.keys(RUBRIQUES) as CleRubrique[])
@@ -385,12 +369,6 @@ const comptesDe = (ouverture: Resolution['ouverture'], operations: OperationComp
   postes(...([...new Set([...ouverture.map((o) => o.cle), ...operations.flatMap((o) => o.lignes.map((l) => l.cle))])] as ClePoste[]));
 
 const SANS_TVA = texte('On ne tient pas compte de la TVA.');
-const METHODE_ECRITURE = [
-  "Pour chaque opération, cherche les deux comptes qui bougent. Demande-toi ce que l'entreprise reçoit et ce qu'elle donne ou doit.",
-  "Pour chacun, demande-toi s'il augmente ou diminue.",
-  "Un compte d'actif ou de charge augmente au débit. Un compte de passif ou de produit augmente au crédit.",
-  'Vérifie que le total du débit est égal au total du crédit pour chaque opération.',
-];
 
 const enregistrer: Modele = {
   ...commun,
@@ -431,10 +409,6 @@ const enregistrer: Modele = {
   },
 };
 
-function renumeroter(operations: OperationComptable[]) {
-  return operations.map((o, i) => ({ ...o, numero: String(i + 1) }));
-}
-
 /* ---------- Calculer un solde ---------- */
 
 const SOLDE = ['Solde débiteur (SD)', 'Solde créditeur (SC)', 'Compte soldé'] as const;
@@ -442,6 +416,7 @@ const SOLDE = ['Solde débiteur (SD)', 'Solde créditeur (SC)', 'Compte soldé']
 const calculerSolde: Modele = {
   ...commun,
   id: 'comptes-solde',
+  courts: true,
   titre: "Déterminer le solde d'un compte",
   description: 'Calcule le solde de plusieurs comptes et précise s’il est débiteur ou créditeur.',
   categorie: 'cible',
@@ -527,7 +502,7 @@ const passer: Modele = {
 
 function cycle(alea: Alea, nombre: number, productives: number, travaux: Resolution['travaux']): ContenuGenere {
   const ouverture = situation(alea, DEPART);
-  const operations = renumeroter(tirerOperations(alea, nombre + 3, { productives, competence: 'journal-passer-ecriture', depart: ouverture }).slice(0, nombre));
+  const operations = dansLeMois(renumeroter(tirerOperations(alea, nombre + 3, { productives, competence: 'journal-passer-ecriture', depart: ouverture }).slice(0, nombre)));
   const entreprise = alea.choisir(ENTREPRISES);
   const bilan = travaux.includes('bilan');
   const resolution: Resolution = {
@@ -738,5 +713,5 @@ const cycleComplet: Modele = {
   generer: (alea, difficulte) => (difficulte === 4 ? cycle(alea, 6, 0, ['journal', 'comptes', 'bilan']) : cycle(alea, 10, 5, ['journal', 'comptes', 'bilan'])),
 };
 
-export const MODELES: readonly Modele[] = [classer, capital, construire, enregistrer, calculerSolde, passer, grandLivre, cycleComplet, syntheseLongue];
+export const MODELES: readonly Modele[] = [classer, capital, construire, enregistrer, calculerSolde, passer, grandLivre, cycleComplet, syntheseLongue, ...MODELES_SUITE];
 export const modeleDe = (id: string) => MODELES.find((m) => m.id === id);

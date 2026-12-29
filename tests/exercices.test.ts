@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { assembler } from '../src/contenu/catalogue';
+import { validerPaquet } from '../src/contenu/validation';
+import publie from '../src/contenus/komptpas-b1.json';
 import type { Bilan, CompteT, ContenuBureau, Journal } from '../src/metier/bureau/types';
 import { corriger, noter } from '../src/metier/correction/corriger';
 import { travailDeReference } from '../src/metier/correction/reference';
@@ -45,9 +48,64 @@ describe('modèles', () => {
     const taille = (d: Difficulte) => generer('journal-passer', d).resolution.operations.length;
     expect(taille(1)).toBeLessThan(taille(4));
   });
+  it('relie chaque modèle à un chapitre et à des explications du site', () => {
+    const catalogue = assembler([validerPaquet(publie)]);
+    const chapitres = catalogue.matieres.flatMap((m) => m.chapitres.map((c) => ({ ...c, matiereId: m.id })));
+    for (const modele of MODELES) {
+      const propres = chapitres.filter((c) => c.matiereId === modele.matiereId);
+      const connues = propres.flatMap((c) => c.notions.flatMap((n) => n.competences.map((k) => k.id)));
+      for (const id of modele.chapitreIds) expect(propres.some((c) => c.id === id), `${modele.id} ${id}`).toBe(true);
+      for (const difficulte of modele.difficultes) {
+        const exercice = genererExercice(modele, difficulte, 31);
+        for (const c of exercice.competences) expect(connues, `${modele.id} ${c}`).toContain(c);
+        for (const c of [...exercice.resolution.questions, ...exercice.resolution.operations]) expect(exercice.competences, modele.id).toContain(c.competence);
+      }
+    }
+  });
+  it('retrouve chaque réponse calculée à partir de sa formule', () => {
+    for (const modele of MODELES)
+      for (const difficulte of modele.difficultes)
+        for (let graine = 1; graine <= 20; graine++) {
+          const { questions } = genererExercice(modele, difficulte, graine * 131).resolution;
+          for (const q of questions.filter((x) => x.formule)) {
+            const calcule = q.formule!.reduce((t, f) => t + f.signe * (questions.find((x) => x.id === f.question)!.attendu as number), q.donnee ?? 0);
+            expect(calcule, `${modele.id} ${q.id}`).toBe(q.attendu);
+          }
+        }
+  });
+  it('ne compte qu’une erreur quand un calcul faux se reporte sur la suite', () => {
+    const exercice = generer('salaire-calculer', 2);
+    const travail = travailDeReference(exercice);
+    const reponses = element<{ type: 'reponses'; valeurs: Record<string, string> }>(travail, 'reponses')[0]!;
+    for (const id of ['onss', 'imposable', 'net']) {
+      const juste = exercice.resolution.questions.find((q) => q.id === id)!.attendu as number;
+      reponses.valeurs[id] = ecrireMontant(juste + (id === 'onss' ? 10_000 : -10_000));
+    }
+    expect(cles(exercice, travail)).toEqual([['reponse:onss', 'calcul']]);
+  });
+  it('refait les calculs de TVA, de salaire et de régularisation sans passer par le modèle', () => {
+    for (let graine = 1; graine <= 40; graine++) {
+      for (const o of generer('tva-journal', 3, graine).resolution.operations.filter((x) => x.lignes.length === 3)) {
+        const taux = Number(/TVA (?:de )?(\d+) %/.exec(o.enonce)![1]);
+        const montant = (cles_: string[]) => o.lignes.find((l) => cles_.includes(l.cle))!.montant;
+        expect(montant(['tvaRecuperer', 'tvaPayer'])).toBe((montant(['achats', 'services', 'mobilier', 'prestations']) * taux) / 100);
+      }
+      for (const o of generer('b2-regularisation-journal', 3, graine).resolution.operations) {
+        const total = lireMontant(/([\d\s.]+,\d\d)/.exec(o.enonce)![1]!)!;
+        const debut = Number(/01\/(\d\d)\/n/.exec(o.enonce)![1]);
+        const cetteAnnee = 13 - debut;
+        const aReporter = ['assurance', 'loyer-recu'].includes(o.id);
+        expect(o.lignes[0]!.montant, o.enonce).toBe((total * (aReporter ? 12 - cetteAnnee : cetteAnnee)) / 12);
+      }
+    }
+  });
   it('utilise des numéros du PCMN', () => {
     const { comptes } = pcmn as PlanComptable;
     for (const poste of Object.values(POSTES)) for (const n of poste.numeros) expect(compteDeRattachement(comptes, `${n}0`)?.numero, n).toContain(n.length === 2 && n !== '55' && n !== '57' ? n : '');
+  });
+  it('ne prend pas les comptes environnementaux du PCMN pour un litige', () => {
+    expect([...POSTES.provisionLitige.numeros, ...POSTES.dotationLitige.numeros]).not.toEqual(expect.arrayContaining(['163']));
+    expect(POSTES.dotationLitige.numeros).not.toContain('637');
   });
   it('détecte une résolution incohérente', () => {
     const { resolution } = generer('cycle-complet', 5);

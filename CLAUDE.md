@@ -11,6 +11,7 @@ Site pédagogique de comptabilité belge (B1/B2), en ligne sur https://komptpas.
 
 ## Règles du projet
 - Répondre en français simple, en tutoyant, sans jargon. Rester bref et ne pas compliquer.
+- Finir chaque étape de travail par un compte rendu en texte, prêt à copier : fait, tests, problèmes, reste à faire.
 - Le site tutoie partout, messages d'erreur compris. Le nom s'écrit toujours KOMPT'PAS ; on dit « site ».
 - Dépôt public : jamais de syllabus, de corrigé de cours, de PDF, de sauvegarde ni de donnée personnelle. Le cours privé (`.kpcours`) reste chez l'étudiant.
 - Sobriété : bordeaux, crème, ivoire, taupe foncé ; Playfair Display et Inter ; pas de dégradé ni de jeu ; contrastes accessibles ; tout au clavier ; jamais la couleur seule.
@@ -21,4 +22,4 @@ Site pédagogique de comptabilité belge (B1/B2), en ligne sur https://komptpas.
 - Ne supprimer, reporter ou simplifier aucune fonctionnalité sans le signaler.
 
 ## Attendu de l'étudiant, sans bloquer
-Le syllabus B2 et « Comptabilité - complété » (B1, non validé par le professeur : une source à vérifier) sont reçus. À demander au professeur : montant de la traite n° 7 et TVA du transport (7.5) en B1, exercice 5.5 B en B2, numéros de comptes et arrondi ONSS attendus.
+Le syllabus B2 et « Comptabilité - complété » (B1, non validé par le professeur : une source à vérifier) sont reçus. À demander au professeur : montant de la traite n° 7 et TVA du transport (7.5) en B1, exercice 5.5 B en B2, arrondi ONSS attendu, note de crédit avec TVA. Les numéros de comptes sont ceux du PCMN belge (décidé le 29 décembre 2026).
