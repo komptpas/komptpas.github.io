@@ -48,7 +48,7 @@ export function Examens() {
               nom="Matière"
               valeur={filtres.matiere}
               changer={changer('matiere')}
-              options={suivi.catalogue.matieres.filter((m) => examens.some((e) => e.matiereId === m.id)).map((m) => [m.id, m.titre])}
+              options={suivi.catalogue.matieres.filter((m) => examens.some((e) => e.matiereId === m.id)).map((m) => [m.id, `${m.niveau} · ${m.titre}`])}
             />
             <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={chapitres.map((c) => [c.id, `${c.numero}. ${c.titre}`])} />
             <Filtre nom="Compétence" valeur={filtres.competence} changer={changer('competence')} options={competences.map((c) => [c.id, c.intitule])} />

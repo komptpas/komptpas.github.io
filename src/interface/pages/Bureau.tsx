@@ -861,6 +861,9 @@ function Espace({ tentative: initiale, note: noteInitiale, travail, documents, s
       {demande?.type === 'valider' && (
         <Confirmation titre={examen ? "Terminer l'examen ?" : "Valider l'exercice ?"} action={examen ? "Terminer l'examen" : "Valider l'exercice"} fermer={() => setDemande(undefined)} confirmer={finir}>
           <p>Ton travail sera corrigé et cet essai ne sera plus modifiable. Il restera dans ton historique.</p>
+          {!contenu.elements.some((e) => !e.brouillon && e.type !== 'texte' && contientTravail(e)) && (
+            <Message type="attention">Tu n'as encore rien rempli à corriger. Aucune erreur ne sera comptée. Pour continuer plus tard, ferme simplement l'exercice : ton travail est déjà enregistré.</Message>
+          )}
           <NonCorriges elements={contenu.elements} />
         </Confirmation>
       )}

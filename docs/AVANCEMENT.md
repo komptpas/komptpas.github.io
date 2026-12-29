@@ -115,6 +115,20 @@
 - Sur un vrai Mac : le site fonctionne d'après son propriétaire (28 décembre 2026). Le détail des essais et le navigateur utilisé ne sont pas notés ; reste à confirmer la reprise d'une sauvegarde du PC.
 - Impression depuis Safari.
 
+## Fiabilisation (version 0.5.2, 29 décembre 2026)
+
+**Corrigé**
+- Une réponse laissée vide n'est plus une erreur : elle apparaît dans « Pas encore fait » et n'entre plus dans « Mes erreurs ». La note d'examen ne change pas : un point non fait n'est pas obtenu.
+- Les anciennes réponses vides comptées comme erreurs sont reclassées à l'ouverture du profil. Rien n'est effacé.
+- Les filtres précisent B1 ou B2.
+- Avant de remplacer un profil par une sauvegarde, le site annonce le travail absent de celle-ci et conseille un nouveau profil.
+- Un exercice peut accepter un écart d'arrondi de quelques centimes, s'il le prévoit.
+- Cours privé B1 : quatre corrigés de TVA rectifiés, un montant introuvable dans le syllabus retiré, plusieurs réponses acceptées là où la convention est incertaine.
+
+**Vérifié** : 206 tests. `essais/transfert.mjs` : deux navigateurs Edge vierges et deux adresses, avec cours, PDF, exercice corrigé, exercice en cours, dessin et deux avancées différentes.
+
+**Reste à faire** : reprise d'une sauvegarde du PC sur le vrai Mac ; questions à poser au professeur.
+
 ## Suite
 
 | Phase | Contenu | État |

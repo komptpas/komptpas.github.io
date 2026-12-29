@@ -3,7 +3,7 @@
  * Si la solution a été vue, corriger le même travail ne suffit plus : il faut réussir une variante ou,
  * quand l'exercice n'en a pas, le refaire depuis le début sans regarder la solution.
  */
-import type { ErreurEtudiant, Tentative } from '../../donnees/modeles';
+import type { CorrectionEnregistree, ErreurEtudiant, Tentative } from '../../donnees/modeles';
 import type { Correction } from '../correction/types';
 
 export const idErreur = (famille: string, cle: string) => `${famille}|${cle}`;
@@ -23,6 +23,8 @@ export function suivreErreurs(existantes: ErreurEtudiant[], tentative: Tentative
     commises.add(id);
     const avant = connues.get(id);
     const vue = tentative.aides.some((a) => a.type === 'solution' && (!a.cle || a.cle === constat.cle));
+    // Reprise validée sans toucher à ce point : c'est la même erreur, pas une nouvelle.
+    const inchangee = tentative.type === 'correction' && avant?.etat === 'aCorriger' && avant.constat.reponse === constat.reponse;
     modifiees.push({
       id,
       etat: 'aCorriger',
@@ -30,9 +32,9 @@ export function suivreErreurs(existantes: ErreurEtudiant[], tentative: Tentative
       exercice: tentative.exercice,
       tentativeId: tentative.id,
       constat,
-      derniereLe: le,
+      derniereLe: inchangee ? avant.derniereLe : le,
       solutionVueLe: vue ? le : avant?.etat === 'aCorriger' ? avant.solutionVueLe : undefined,
-      historique: [...(avant?.historique ?? []), { type: 'commise', le, tentativeId: tentative.id }],
+      historique: [...(avant?.historique ?? []), ...(inchangee ? [] : [{ type: 'commise' as const, le, tentativeId: tentative.id }])],
     });
   }
   for (const erreur of existantes) {
@@ -68,4 +70,37 @@ export function noterSolutionVue(erreurs: ErreurEtudiant[], tentativeId: string,
     .map((e) => ({ ...e, solutionVueLe: le, historique: [...e.historique, { type: 'solutionVue' as const, le, tentativeId }] }));
 }
 
-export const occurrences = (erreur: ErreurEtudiant) => erreur.historique.filter((h) => h.type === 'commise').length;
+export const occurrences = (erreur: ErreurEtudiant) => erreur.historique.filter((h) => h.type === 'commise' && !h.nonFait).length;
+
+/** Range à part les réponses vides d'une ancienne correction. Les points obtenus et l'aide consultée ne changent pas. */
+export function reclasserCorrection(ancienne: CorrectionEnregistree, recalculee: Correction): CorrectionEnregistree {
+  const vides = new Set((recalculee.nonFaits ?? []).map((c) => c.cle));
+  const absents = new Set(recalculee.points.filter((p) => p.etat === 'absent').map((p) => p.cle));
+  return {
+    ...ancienne,
+    points: ancienne.points.map((p) => (p.etat === 'faux' && absents.has(p.cle) ? { ...p, etat: 'absent' } : p)),
+    erreurs: ancienne.erreurs.filter((e) => !vides.has(e.cle)),
+    nonFaits: ancienne.erreurs.filter((e) => vides.has(e.cle)),
+  };
+}
+
+/** Remet une erreur dans l'état où elle serait sans les réponses vides comptées à tort ; `null` si rien ne change. */
+export function reclasserErreur(erreur: ErreurEtudiant, corrections: Map<string, CorrectionEnregistree>, tentatives: Map<string, Tentative>): ErreurEtudiant | null {
+  const { cle } = erreur.constat;
+  const historique = erreur.historique.map((h) => (h.type === 'commise' && corrections.get(h.tentativeId)?.nonFaits?.some((c) => c.cle === cle) ? { ...h, nonFait: true } : h));
+  if (historique.every((h, i) => h === erreur.historique[i])) return null;
+  const derniere = historique.findLast((h) => h.type === 'commise' && !h.nonFait);
+  if (!derniere) return { ...erreur, etat: 'ecartee', historique };
+  const suite = historique.slice(historique.indexOf(derniere) + 1);
+  const constat = corrections.get(derniere.tentativeId)?.erreurs.find((c) => c.cle === cle) ?? erreur.constat;
+  const exercice = tentatives.get(derniere.tentativeId)?.exercice ?? erreur.exercice;
+  return {
+    ...erreur,
+    etat: suite.some((h) => h.type === 'corrigee') ? 'corrigee' : 'aCorriger',
+    exercice,
+    constat,
+    tentativeId: derniere.tentativeId,
+    derniereLe: derniere.le,
+    historique,
+  };
+}

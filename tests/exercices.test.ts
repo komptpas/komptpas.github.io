@@ -6,6 +6,7 @@ import { anomalies, creerAlea, genererExercice, verifierExercice } from '../src/
 import { MODELES, modeleDe } from '../src/metier/exercices/modeles';
 import { POSTES } from '../src/metier/exercices/postes';
 import type { Difficulte, Exercice } from '../src/metier/exercices/types';
+import { bureauInitial } from '../src/metier/bureau/contenu';
 import { ecrireMontant, lireMontant } from '../src/metier/montants';
 import { compteDeRattachement, type PlanComptable } from '../src/metier/planComptable';
 import pcmn from '../src/contenus/pcmn.json';
@@ -97,7 +98,9 @@ describe('correction', () => {
     journal.lignes = journal.lignes.filter((l) => !de(c!.lignes[0]!.montant).includes(l));
     const erreurs = corriger(exercice, travail).erreurs;
     expect(erreurs.map((e) => [e.cle, e.nature]).slice(0, 1)).toEqual([[`journal:${a!.id}`, 'sens']]);
-    expect(erreurs.find((e) => e.cle === `journal:${c!.id}`)?.nature).toBe('oubli');
+    // Une opération jamais inscrite n'est pas une erreur : elle reste à faire.
+    expect(erreurs.some((e) => e.cle === `journal:${c!.id}`)).toBe(false);
+    expect(corriger(exercice, travail).nonFaits!.map((e) => e.cle)).toEqual([`journal:${c!.id}`]);
   });
 
   it('accepte des écritures équivalentes : autre ordre, sous-comptes, libellés et formats différents', () => {
@@ -153,6 +156,57 @@ describe('correction', () => {
     const correction = corriger(exercice, travail);
     expect(correction.erreurs.map((e) => e.cle)).toEqual(['reponse:total-actif']);
     expect(noter(correction)).toMatchObject({ obtenus: 2, total: 3 });
+  });
+
+  it('n’invente aucune erreur dans un travail vide, pour tous les modèles', () => {
+    for (const modele of MODELES) {
+      const exercice = genererExercice(modele, modele.difficultes.at(-1)!, 6);
+      for (const contenu of [bureauInitial(exercice, 'x').contenu, { feuilles: travailDeReference(exercice).feuilles, elements: [] }]) {
+        const correction = corriger(exercice, contenu);
+        expect(correction.erreurs, modele.id).toEqual([]);
+        expect(correction.nonFaits!.length, modele.id).toBeGreaterThan(0);
+        expect(noter(correction).obtenus, modele.id).toBe(0);
+      }
+    }
+  });
+
+  it('compte dans un travail partiel les seules réponses fausses', () => {
+    const exercice = generer('bilan-capital', 2);
+    const travail = travailDeReference(exercice);
+    const { valeurs } = travail.elements[0] as unknown as { valeurs: Record<string, string> };
+    const [a, b, c] = Object.keys(valeurs) as [string, string, string];
+    valeurs[a] = '1,00';
+    valeurs[b] = '   ';
+    valeurs[c] = '';
+    const correction = corriger(exercice, travail);
+    expect(correction.erreurs.map((e) => e.cle)).toEqual([`reponse:${a}`]);
+    expect(correction.nonFaits!.map((e) => e.cle)).toEqual([`reponse:${b}`, `reponse:${c}`]);
+  });
+
+  it('garde comme erreur une écriture à moitié faite et un poste oublié dans un bilan terminé', () => {
+    const passer = generer('journal-passer', 3);
+    const demi = travailDeReference(passer);
+    const journal = element<Journal>(demi, 'journal')[0]!;
+    journal.lignes.splice(journal.lignes.findIndex((l) => l.credit), 1);
+    expect(corriger(passer, demi).erreurs).toHaveLength(1);
+    const construire = generer('bilan-construire', 3);
+    const travail = travailDeReference(construire);
+    const bilan = element<Bilan>(travail, 'bilan')[0]!;
+    bilan.actif = bilan.actif.filter((l) => l.intitule !== 'Marchandises');
+    expect(corriger(construire, travail).erreurs.map((e) => e.cle)).toContain('bilan:stock');
+    for (const l of [...bilan.actif, ...bilan.passif]) if (l.genre === 'total') l.montant = '';
+    const enCours = corriger(construire, travail);
+    expect(enCours.erreurs.map((e) => e.cle)).not.toContain('bilan:stock');
+    expect(enCours.nonFaits!.map((e) => e.cle)).toContain('bilan:stock');
+  });
+
+  it('accepte un arrondi d’un centime seulement quand l’exercice le permet', () => {
+    const exercice = generer('journal-passer', 3);
+    const travail = travailDeReference(exercice);
+    const montant = exercice.resolution.operations[0]!.lignes[0]!.montant;
+    for (const l of element<Journal>(travail, 'journal')[0]!.lignes) for (const cote of ['debit', 'credit'] as const) if (l[cote] === ecrireMontant(montant)) l[cote] = ecrireMontant(montant + 1);
+    expect(corriger(exercice, travail).erreurs.length).toBeGreaterThan(0);
+    expect(corriger({ ...exercice, resolution: { ...exercice.resolution, tolerance: 2 } }, travail).erreurs).toEqual([]);
   });
 
   it('ignore les brouillons et ne donne aucun point à une feuille vide', () => {

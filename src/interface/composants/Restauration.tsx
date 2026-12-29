@@ -1,5 +1,5 @@
 import { filtreFichier } from '../appareil';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { memoireOnglet } from '../../coordination/memoireOnglet';
 import { TravailNonEnregistre, useSession } from '../../coordination/session';
@@ -9,8 +9,10 @@ import { LONGUEUR_NOM_MAX } from '../../donnees/profils';
 import { ErreurSauvegarde } from '../../sauvegarde/erreurs';
 import {
   appliquerRestauration,
+  comparerAuProfil,
   ouvrirSauvegarde,
   preparerRestauration,
+  type Ecarts,
   type RestaurationPrete,
   type SauvegardeOuverte,
 } from '../../sauvegarde/restauration';
@@ -46,6 +48,22 @@ export function Restauration({ fermer }: { fermer: () => void }) {
   const [enCours, setEnCours] = useState('');
   const [erreur, setErreur] = useState('');
   const remplace = profils.find((profil) => profil.id === cible);
+
+  const [ecarts, setEcarts] = useState<Ecarts>();
+  const prete = etape.nom === 'confirmation' ? etape.prete : undefined;
+  useEffect(() => {
+    setEcarts(undefined);
+    if (!prete || !cible) return;
+    let annule = false;
+    void (async () => {
+      if (active?.profil.id === cible) await active.enregistreur.vider();
+      const trouves = await comparerAuProfil(prete, cible);
+      if (!annule) setEcarts(trouves);
+    })().catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [prete, cible, active]);
 
   const executer = async (message: string, action: () => Promise<void>) => {
     setErreur('');
@@ -164,6 +182,11 @@ export function Restauration({ fermer }: { fermer: () => void }) {
             <Message type="attention">
               Toutes les données actuelles du profil {remplace.nom} seront effacées et remplacées par celles de la sauvegarde.
               Tu ne pourras pas les récupérer, sauf si tu les as déjà exportées.
+              {ecarts && ecarts.absents + ecarts.plusRecents + ecarts.documentsAbsents > 0 && (
+                <p>
+                  <strong>Ce profil contient du travail qui n'est pas dans la sauvegarde :</strong> {perdus(ecarts)}. Pour garder les deux, choisis plutôt « Dans un nouveau profil ».
+                </p>
+              )}
             </Message>
           ) : (
             <div className="champ">
@@ -201,6 +224,15 @@ export function Restauration({ fermer }: { fermer: () => void }) {
       </div>
     </Dialogue>
   );
+}
+
+function perdus({ absents, plusRecents, documentsAbsents }: Ecarts) {
+  const phrase = (n: number, un: string, plusieurs: string) => (n > 0 ? [`${n} ${n > 1 ? plusieurs : un}`] : []);
+  return [
+    ...phrase(absents, 'essai ou note en plus', 'essais ou notes en plus'),
+    ...phrase(plusRecents, 'essai ou note plus récent', 'essais ou notes plus récents'),
+    ...phrase(documentsAbsents, 'document ou cours en plus', 'documents ou cours en plus'),
+  ].join(', ');
 }
 
 function resumer({ compteurs }: RestaurationPrete) {

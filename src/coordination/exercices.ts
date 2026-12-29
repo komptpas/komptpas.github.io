@@ -18,7 +18,7 @@ import type { ReglagesBureau, TravailBureau } from '../metier/bureau/types';
 import { corriger } from '../metier/correction/corriger';
 import { MODELES } from '../metier/exercices/modeles';
 import type { Exercice } from '../metier/exercices/types';
-import { exerciceDeBase, noterSolutionVue, suivreErreurs } from '../metier/suivi/erreurs';
+import { exerciceDeBase, noterSolutionVue, reclasserCorrection, reclasserErreur, suivreErreurs } from '../metier/suivi/erreurs';
 import { resultatsParCompetence, suggerer } from '../metier/suivi/progression';
 import { chargerCatalogue } from './cours';
 import type { Enregistreur } from './enregistreur';
@@ -206,7 +206,7 @@ export async function terminer(profilId: string, enregistreur: Enregistreur, ten
   const correction = corriger(tentative.exercice, travail.contenu);
   const erreurs = suivreErreurs(await listerErreurs(profilId), tentative, correction, le);
   const revele = Object.fromEntries(
-    correction.erreurs.map((e) => [e.cle, Math.max(0, ...tentative.aides.map((a) => (a.cle === e.cle ? (NIVEAU_AIDE[a.type] ?? 0) : 0)))]),
+    [...correction.erreurs, ...(correction.nonFaits ?? [])].map((e) => [e.cle, Math.max(0, ...tentative.aides.map((a) => (a.cle === e.cle ? (NIVEAU_AIDE[a.type] ?? 0) : 0)))]),
   );
   const activite = await lire<Activite>('parametres', profilId, 'activite');
   await appliquerOperations(profilId, [
@@ -221,7 +221,7 @@ const NIVEAU_AIDE: Partial<Record<Tentative['aides'][number]['type'], number>> =
 /** Dévoile une étape de la correction. `cle` absent : toute la solution. */
 export async function devoiler(profilId: string, correction: CorrectionEnregistree, etape: number, cle?: string) {
   const revele = { ...correction.revele };
-  for (const e of correction.erreurs) if (!cle || e.cle === cle) revele[e.cle] = Math.max(revele[e.cle] ?? 0, etape);
+  for (const e of [...correction.erreurs, ...(correction.nonFaits ?? [])]) if (!cle || e.cle === cle) revele[e.cle] = Math.max(revele[e.cle] ?? 0, etape);
   const suivante = { ...correction, revele };
   const vues = etape >= 3 ? noterSolutionVue(await listerErreurs(profilId), correction.id, maintenant(), cle) : [];
   await appliquerOperations(profilId, [mettre('corrections', suivante), ...vues.map((e) => mettre('erreurs', e))]);
@@ -245,6 +245,28 @@ export async function noterCorrigeLu(profilId: string, exerciceId: string) {
   const le = maintenant();
   const erreurs = (await listerErreurs(profilId)).filter((e) => e.exercice.id === exerciceId).flatMap((e) => noterSolutionVue([e], e.tentativeId, le));
   await appliquerOperations(profilId, [mettre('exercices', { id: exerciceId, solutionVueLe: le } as FicheExercice), ...erreurs.map((e) => mettre('erreurs', e))]);
+}
+
+/**
+ * Avant la version 0.5.2, chaque réponse vide était enregistrée comme une erreur. Range ces réponses à part, une fois par profil.
+ * Rien n'est effacé et aucun travail n'est modifié : tout est écrit ensemble, ou pas du tout.
+ */
+export async function reclasserReponsesVides(profilId: string): Promise<void> {
+  const [corrections, tentatives, erreurs] = await Promise.all([lister<CorrectionEnregistree>('corrections', profilId), listerTentatives(profilId), listerErreurs(profilId)]);
+  const essais = new Map(tentatives.map((t) => [t.id, t]));
+  const reclassees = new Map<string, CorrectionEnregistree>();
+  for (const correction of corrections) {
+    if (!correction.points || correction.nonFaits) continue;
+    const travail = await lire<TravailBureau>('travaux', profilId, correction.id);
+    const tentative = essais.get(correction.id);
+    if (tentative && travail?.contenu) reclassees.set(correction.id, reclasserCorrection(correction, corriger(tentative.exercice, travail.contenu)));
+  }
+  const corrigees = erreurs.map((e) => reclasserErreur(e, reclassees, essais)).filter((e) => e !== null);
+  await appliquerOperations(profilId, [
+    ...[...reclassees.values()].map((c) => mettre('corrections', c)),
+    ...corrigees.map((e) => mettre('erreurs', e)),
+    mettre('parametres', { id: 'reponsesVides', le: maintenant() } as { id: string }),
+  ]);
 }
 
 /* ---------- Listes ---------- */

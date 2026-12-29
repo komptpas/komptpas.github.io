@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { appliquerOperations, lire } from '../donnees/depot';
+import { appliquerOperations, lire, lister } from '../donnees/depot';
 import { PREFERENCES_DEFAUT, type Preferences } from '../donnees/modeles';
 import {
   creerProfil,
@@ -12,6 +12,7 @@ import {
   type Profil,
 } from '../donnees/profils';
 import { Enregistreur } from './enregistreur';
+import { reclasserReponsesVides } from './exercices';
 import { memoireOnglet } from './memoireOnglet';
 import { siAucuneRestauration } from './verrous';
 
@@ -36,6 +37,17 @@ interface Session {
 const Contexte = createContext<Session | null>(null);
 const CLE_ONGLET = 'profil';
 
+/** Données d'avant la version 0.5.2, y compris celles d'une ancienne sauvegarde. Un échec n'empêche pas d'ouvrir le profil. */
+async function reclasser(profilId: string) {
+  try {
+    if (await lire('parametres', profilId, 'reponsesVides')) return;
+    if ((await lister('corrections', profilId)).length === 0) return;
+    await reclasserReponsesVides(profilId);
+  } catch {
+    // Nouvel essai à la prochaine ouverture : rien n'a été écrit.
+  }
+}
+
 export class TravailNonEnregistre extends Error {
   constructor() {
     super("Ton dernier travail n'a pas pu être enregistré. Attends que l'enregistrement réussisse, puis réessaie.");
@@ -57,6 +69,7 @@ export function FournisseurSession({ children }: { children: ReactNode }) {
     async (profil: Profil) => {
       const enregistrees = await lire<Preferences>('parametres', profil.id, 'preferences');
       const enregistreur = new Enregistreur((operations) => appliquerOperations(profil.id, operations));
+      await reclasser(profil.id);
       memoireOnglet.ecrire(CLE_ONGLET, profil.id);
       await memoriserProfilActif(profil.id);
       definirActive({ profil, preferences: { ...PREFERENCES_DEFAUT, ...enregistrees }, enregistreur });

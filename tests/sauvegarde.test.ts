@@ -6,7 +6,7 @@ import { empreinte } from '../src/sauvegarde/chiffrement';
 import { creerSauvegarde, nomFichierSauvegarde, photographier } from '../src/sauvegarde/export';
 import { concatener, ecrirePrelude, lirePrelude, type Entete } from '../src/sauvegarde/format';
 import { migrer } from '../src/sauvegarde/migrations';
-import { appliquerRestauration, basculer, ecrirePreparation, ouvrirSauvegarde, preparerRestauration } from '../src/sauvegarde/restauration';
+import { appliquerRestauration, basculer, comparerAuProfil, ecrirePreparation, ouvrirSauvegarde, preparerRestauration } from '../src/sauvegarde/restauration';
 import { comparerVersions, VERSION_APPLICATION } from '../src/version';
 import { documentFactice, navigateurVierge, profilComplet } from './outils';
 
@@ -102,6 +102,26 @@ describe.each([
     const futur = new Blob([await avecEntete(fichier, { versionFormat: 3 }).then((f) => f.slice(0, 700)), 'inconnu']);
     await expect(ouvrirSauvegarde(futur)).rejects.toMatchObject({ code: 'versionRecente' });
     expect(await listerProfils()).toHaveLength(1);
+  });
+});
+
+describe('deux avancées différentes', () => {
+  const essai = (id: string, modifieeLe: string) => ({ type: 'mettre' as const, magasin: 'tentatives' as const, valeur: { id, modifieeLe } as { id: string } });
+
+  it('signale le travail qui serait perdu, et garde les deux avancées dans deux profils', async () => {
+    const { profil } = await profilComplet('Ordinateur A');
+    await appliquerOperations(profil.id, [essai('commun', '2026-12-01')]);
+    const fichier = await creerSauvegarde(profil.id);
+    const prete = await preparerRestauration(await ouvrirSauvegarde(fichier));
+    expect(await comparerAuProfil(prete, profil.id)).toEqual({ absents: 0, plusRecents: 0, documentsAbsents: 0 });
+    // Le travail continue de l'autre côté, après la sauvegarde.
+    await appliquerOperations(profil.id, [essai('commun', '2026-12-05'), essai('nouveau', '2026-12-06')]);
+    expect(await comparerAuProfil(prete, profil.id)).toEqual({ absents: 1, plusRecents: 1, documentsAbsents: 0 });
+    const avant = await etatComplet(profil.id);
+    const copie = await appliquerRestauration(prete, { mode: 'nouveau', nom: 'Ordinateur B' });
+    expect(await etatComplet(profil.id)).toEqual(avant);
+    expect((await etatComplet(copie.id)).enregistrements.some((e) => e.valeur.id === 'nouveau')).toBe(false);
+    expect(await listerProfils()).toHaveLength(2);
   });
 });
 

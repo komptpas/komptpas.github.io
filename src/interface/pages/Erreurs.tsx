@@ -24,7 +24,7 @@ export function MesErreurs() {
     <>
       <div className="entete-page">
         <h1>Mes erreurs</h1>
-        <p>Une erreur est corrigée quand tu réussis le même point dans un nouvel essai. Rien n'est jamais effacé.</p>
+        <p>Seules tes réponses fausses arrivent ici, jamais une case laissée vide. Une erreur est corrigée quand tu réussis le même point dans un nouvel essai. Rien n'est jamais effacé.</p>
         <p>La solution montre l'exercice corrigé en entier : elle compte donc comme vue pour toutes les erreurs de cet exercice.</p>
       </div>
       <nav className="onglets" aria-label="État des erreurs">
@@ -35,6 +35,11 @@ export function MesErreurs() {
           Corrigées ({nombre('corrigee')})
         </Link>
       </nav>
+      {!corrigees && nombre('ecartee') > 0 && (
+        <p className="discret">
+          {nombre('ecartee') > 1 ? `${nombre('ecartee')} réponses laissées vides avaient été comptées à tort comme des erreurs : elles ont été retirées de cette liste.` : "Une réponse laissée vide avait été comptée à tort comme une erreur : elle a été retirée de cette liste."} Tes essais sont intacts.
+        </p>
+      )}
       {etat.statut === 'erreur' && <SuiviIllisible />}
       {suivi && <Liste key={`${corrigees}${parametres.get('competence')}`} suivi={suivi} etat={corrigees ? 'corrigee' : 'aCorriger'} competence={parametres.get('competence') ?? ''} recharger={recharger} />}
     </>
@@ -71,8 +76,8 @@ function Liste({ suivi, etat, competence, recharger }: { suivi: Suivi; etat: Err
   return (
     <>
       <div className="filtres" role="group" aria-label="Filtres">
-        <Filtre nom="Matière" valeur={filtres.matiere} changer={changer('matiere')} options={matieres.map((m) => [m.id, m.titre])} />
-        <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={chapitres.filter((c) => toutes.some((e) => e.exercice.chapitreIds.includes(c.id))).map((c) => [c.id, c.titre])} />
+        <Filtre nom="Matière" valeur={filtres.matiere} changer={changer('matiere')} options={matieres.map((m) => [m.id, `${m.niveau} · ${m.titre}`])} />
+        <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={chapitres.filter((c) => toutes.some((e) => e.exercice.chapitreIds.includes(c.id))).map((c) => [c.id, `${matieres.length > 1 ? `${matieres.find((m) => m.chapitres.includes(c))!.niveau} · ` : ''}${c.titre}`])} />
         <Filtre nom="Compétence" valeur={filtres.competence} changer={changer('competence')} options={[...new Set(toutes.map((e) => e.constat.competence))].map((c) => [c, intitules.get(c) ?? c])} />
         <Filtre nom="Type d'erreur" valeur={filtres.nature} changer={changer('nature')} options={[...new Set(toutes.map((e) => e.constat.nature))].map((n) => [n, NATURES[n]])} />
         <Filtre nom="Période" valeur={filtres.periode} changer={changer('periode')} options={PERIODES} />

@@ -31,6 +31,8 @@ class Correcteur {
   private readonly r: Resolution;
   private readonly points: PointControle[] = [];
   private readonly erreurs: Constat[] = [];
+  /** Constats portant sur un travail absent, et non sur un travail faux. */
+  private readonly nonFaits = new Set<Constat>();
   private readonly remarques = new Set<string>();
   private readonly elements: ContenuBureau['elements'];
   /** Écriture réellement passée au journal par l'étudiant, par opération. */
@@ -44,6 +46,7 @@ class Correcteur {
     const rang = new Map(contenu.feuilles.map((f, i) => [f.id, i]));
     this.elements = contenu.elements
       .filter((e) => !e.brouillon)
+      .map((e) => accepterArrondis(e, this.r))
       .sort((a, b) => (rang.get(a.feuilleId) ?? 0) - (rang.get(b.feuilleId) ?? 0) || a.y - b.y || a.x - b.x);
   }
 
@@ -52,7 +55,13 @@ class Correcteur {
     if (this.r.travaux.includes('journal')) this.journal();
     if (this.r.travaux.includes('comptes')) this.comptes();
     if (this.r.travaux.includes('bilan')) this.bilan();
-    return { points: this.points, erreurs: this.erreurs, remarques: [...this.remarques] };
+    const absents = new Set([...this.nonFaits].map((c) => c.cle));
+    return {
+      points: this.points.map((p) => (p.etat === 'faux' && absents.has(p.cle) ? { ...p, etat: 'absent' } : p)),
+      erreurs: this.erreurs.filter((e) => !this.nonFaits.has(e)),
+      nonFaits: this.erreurs.filter((e) => this.nonFaits.has(e)),
+      remarques: [...this.remarques],
+    };
   }
 
   /* ---------- Outils ---------- */
@@ -68,8 +77,15 @@ class Correcteur {
     return constat;
   }
 
+  /** L'étudiant n'a rien écrit à cet endroit : ce n'est pas une erreur, sauf si la suite de son travail en est faussée. */
+  private pasFait(constat: Constat, absent = true) {
+    if (absent) this.nonFaits.add(constat);
+    return constat;
+  }
+
   private consequence(cause: Constat, cle: string, intitule: string, competence: string, texte: string, etat: 'consequence' | 'neutre' = 'consequence') {
     if (!cause.consequences.includes(texte)) cause.consequences.push(texte);
+    if (etat === 'consequence') this.nonFaits.delete(cause);
     this.points.push({ cle, intitule, competence, etat });
   }
 
@@ -96,7 +112,7 @@ class Correcteur {
         const attendues = question.attendu;
         const bonne = question.choix ? attendues.includes(saisie) : attendues.some((a) => normaliser(a) === normaliser(saisie) || ressemblance(saisie, [a]) >= 0.8);
         if (bonne) this.juste(cle, question.intitule, question.competence);
-        else this.erreur('reponses', saisie ? 'classement' : 'oubli', { ...commun, reponse: saisie || RIEN, attendue: attendues.join(' ou '), ...(question.choix ? {} : { certaine: !saisie }) });
+        else this.pasFait(this.erreur('reponses', saisie ? 'classement' : 'oubli', { ...commun, reponse: saisie || RIEN, attendue: attendues.join(' ou '), ...(question.choix ? {} : { certaine: !saisie }) }), !saisie);
         continue;
       }
       const montant = lireMontant(saisie);
@@ -113,7 +129,7 @@ class Correcteur {
         continue;
       }
       const nature = montant === null ? 'oubli' : Number.isNaN(montant) ? 'presentation' : 'calcul';
-      fautes.set(question.id, this.erreur('reponses', nature, { ...commun, reponse: saisie || RIEN, attendue: euros(question.attendu) }));
+      fautes.set(question.id, this.pasFait(this.erreur('reponses', nature, { ...commun, reponse: saisie || RIEN, attendue: euros(question.attendu) }), montant === null));
     }
   }
 
@@ -242,6 +258,7 @@ class Correcteur {
       ...(nature === 'sens' && ecarts.length === operation.lignes.length ? { indice: 'Les comptes et les montants sont justes. Regarde de quel côté tu as inscrit chacun.' } : {}),
       ...(nature === 'compte' && concernes.length === 1 && restantes.length === 0 ? { indice: `L'une des deux parties de l'écriture est juste. Vérifie le compte choisi au ${COTE[operation.lignes.find((l) => l.cle === ecarts[0]!.cle)!.sens]}.` } : {}),
     });
+    this.pasFait(constat, inscrites.length === 0);
     for (const ligne of operation.lignes) if (!this.causes.has(ligne.cle)) this.causes.set(ligne.cle, constat);
     for (const i of inscrites) if (i.cle && !this.causes.has(i.cle)) this.causes.set(i.cle, constat);
     return constat;
@@ -346,6 +363,9 @@ class Correcteur {
         competence: 'comptes-ouvrir',
         elementId: trouvee?.elementId ?? parCle.get(cle)?.[0]?.id,
       });
+      // Un compte déjà utilisé sans son ouverture est une vraie erreur ; un compte vide n'est pas encore fait.
+      const utilise = (parCle.get(cle) ?? []).some((e) => e.lignes.some((l) => l.debit.trim() || l.credit.trim()));
+      this.pasFait(constat, !trouvee && !utilise);
       if (!this.causes.has(cle)) this.causes.set(cle, constat);
     }
 
@@ -435,6 +455,7 @@ class Correcteur {
         elementId: parCle.get(sansSolde[0]!)?.[0]?.id,
         indice: 'Certains comptes n’ont pas encore de solde.',
       });
+      this.pasFait(constat);
       for (const cle of sansSolde.filter((c) => !this.causes.has(c))) this.causes.set(cle, constat);
     }
   }
@@ -449,7 +470,7 @@ class Correcteur {
     const bilan = bilans.findLast((b) => [...b.actif, ...b.passif].some((l) => l.genre === 'poste' && lireMontant(l.montant) !== null));
     if (bilans.length > 1) this.remarques.add("Plusieurs bilans se trouvent sur tes feuilles : seul le dernier est corrigé. Marque les autres comme brouillon.");
     if (!bilan) {
-      this.erreur('bilan', 'oubli', {
+      const absent = this.erreur('bilan', 'oubli', {
         cle: 'bilan:absent',
         element: 'Bilan',
         reponse: RIEN,
@@ -457,8 +478,9 @@ class Correcteur {
         explication: "Le bilan demandé n'a pas été présenté.",
         competence: competences.construire,
       });
+      this.pasFait(absent);
       // Chaque poste compte pour la note : un bilan absent ne vaut pas une seule petite erreur.
-      for (const poste of attendus) this.points.push({ cle: `bilan:${poste.cle}`, intitule: poste.intitule, competence: competences.construire, etat: 'faux' });
+      for (const poste of attendus) this.points.push({ cle: `bilan:${poste.cle}`, intitule: poste.intitule, competence: competences.construire, etat: 'absent' });
       return;
     }
 
@@ -528,7 +550,7 @@ class Correcteur {
     }
 
     if (attendus.length > 3 && lignes.length > 0 && lignes.every((l) => !l.rubriques)) {
-      this.erreur('bilan', 'presentation', {
+      const constat = this.erreur('bilan', 'presentation', {
         cle: 'bilan:rubriques',
         element: 'Rubriques du bilan',
         reponse: 'Aucune rubrique reconnue',
@@ -537,6 +559,7 @@ class Correcteur {
         competence: competences.construire,
         elementId: bilan.id,
       });
+      this.pasFait(constat, !termine(bilan));
     }
 
     this.totaux(bilan, competences.construire);
@@ -560,7 +583,7 @@ class Correcteur {
         this.consequence(amont, cle, poste.intitule, competences.construire, `Bilan : le poste ${poste.intitule} manque aussi.`, 'neutre');
         return undefined;
       }
-      return this.erreur('bilan', 'oubli', { ...commun, reponse: 'Ce poste est absent', explication, competence: calcule ? competences.calculer : competences.construire });
+      return this.pasFait(this.erreur('bilan', 'oubli', { ...commun, reponse: 'Ce poste est absent', explication, competence: calcule ? competences.calculer : competences.construire }), !termine(bilan));
     }
     const montant = lignes.reduce((t, l) => t + l.montant, 0);
     const mauvaise = lignes.find((l) => l.cote !== RUBRIQUES[poste.rubrique].cote || (l.rubriques && !l.rubriques.includes(poste.rubrique)));
@@ -611,7 +634,8 @@ class Correcteur {
       this.sousTotaux(lignes);
     }
     if (manquants.length > 0) {
-      this.erreur('bilan', 'oubli', { cle: 'bilan:totaux', element: manquants.join(' et '), reponse: RIEN, attendue: euros(totalDe(this.r, 'actif')), explication: 'Les deux totaux permettent de vérifier que le bilan est en équilibre.', competence, elementId: bilan.id });
+      const constat = this.erreur('bilan', 'oubli', { cle: 'bilan:totaux', element: manquants.join(' et '), reponse: RIEN, attendue: euros(totalDe(this.r, 'actif')), explication: 'Les deux totaux permettent de vérifier que le bilan est en équilibre.', competence, elementId: bilan.id });
+      this.pasFait(constat);
     }
   }
 
@@ -694,6 +718,30 @@ function lireCote(lignes: LigneBilan[], cote: 'actif' | 'passif'): LigneLue[] {
   return lues;
 }
 
+const CHAMPS_MONTANT = new Set(['debit', 'credit', 'solde', 'montant', 'totalD', 'totalC']);
+/** Quand l'exercice le permet, un montant à un ou deux centimes du montant attendu est lu comme ce montant. */
+function accepterArrondis<T extends ContenuBureau['elements'][number]>(element: T, r: Resolution): T {
+  const { tolerance } = r;
+  if (!tolerance) return element;
+  const attendus = [...new Set([...r.ouverture.map((o) => o.montant), ...r.operations.flatMap((o) => o.lignes.map((l) => l.montant)), ...r.questions.flatMap((q) => (typeof q.attendu === 'number' ? [q.attendu] : [])), ...[...soldes(r).values()].map(Math.abs)])];
+  const lire = (saisie: string) => {
+    const montant = lireMontant(saisie);
+    if (montant === null || Number.isNaN(montant) || attendus.includes(montant)) return saisie;
+    const proche = attendus.filter((a) => a > 0 && Math.abs(a - montant) <= tolerance).sort((a, b) => Math.abs(a - montant) - Math.abs(b - montant))[0];
+    return proche === undefined ? saisie : ecrireMontant(proche);
+  };
+  const parcourir = (valeur: unknown, montants: boolean): unknown =>
+    Array.isArray(valeur)
+      ? valeur.map((v) => parcourir(v, false))
+      : typeof valeur === 'object' && valeur !== null
+        ? Object.fromEntries(Object.entries(valeur).map(([cle, v]) => [cle, typeof v === 'string' ? (montants || CHAMPS_MONTANT.has(cle) ? lire(v) : v) : parcourir(v, cle === 'valeurs')]))
+        : valeur;
+  return parcourir(element, false) as T;
+}
+
+/** Un total écrit montre que l'étudiant considère son bilan comme fini : un poste qui manque est alors un oubli. */
+const termine = (bilan: Bilan) => [...bilan.actif, ...bilan.passif].some((l) => l.genre === 'total' && l.montant.trim() !== '');
+
 const totalDe = (r: Resolution, cote: 'actif' | 'passif') => postesBilan(r).reduce((t, p) => (RUBRIQUES[p.rubrique].cote === cote ? t + p.montant : t), 0);
 
 const decrire = (i: Inscription) => `${i.etiquette}, ${COTE[i.sens]} ${ecrireMontant(i.montant)}`;
@@ -740,7 +788,7 @@ function sousEnsemble<T extends { montant: number }>(liste: T[], total: number):
 /** Points obtenus : une conséquence n'est jamais pénalisée une seconde fois. */
 export function noter(correction: Correction) {
   const points = correction.points.filter((p) => p.etat !== 'neutre');
-  const obtenus = points.filter((p) => p.etat !== 'faux').length;
+  const obtenus = points.filter((p) => p.etat !== 'faux' && p.etat !== 'absent').length;
   const surVingt = points.length === 0 ? 0 : Math.round((obtenus / points.length) * 40) / 2;
   return { obtenus, total: points.length, surVingt, pourcentage: points.length === 0 ? 0 : Math.round((obtenus / points.length) * 100) };
 }

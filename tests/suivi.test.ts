@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import publie from '../src/contenus/komptpas-b1.json';
 import { validerPaquet } from '../src/contenu/validation';
 import { Enregistreur } from '../src/coordination/enregistreur';
-import { basculerListe, chargerEssai, chargerSuivi, commencer, devoiler, devoilerExercice, exerciceDuCours, noterCorrigeLu, terminer, trouverExercice, conserverExercice } from '../src/coordination/exercices';
+import { basculerListe, chargerEssai, chargerSuivi, commencer, devoiler, devoilerExercice, exerciceDuCours, noterCorrigeLu, reclasserReponsesVides, terminer, trouverExercice, conserverExercice } from '../src/coordination/exercices';
 import { appliquerOperations, lister, type Operation } from '../src/donnees/depot';
 import { creerProfil } from '../src/donnees/profils';
 import type { Tentative } from '../src/donnees/modeles';
@@ -22,13 +22,14 @@ import {
   supprimerFeuille,
 } from '../src/metier/bureau/contenu';
 import type { Bilan, CompteT, ContenuBureau, TableauReponses } from '../src/metier/bureau/types';
-import { corriger } from '../src/metier/correction/corriger';
+import { corriger, noter } from '../src/metier/correction/corriger';
 import { travailDeReference } from '../src/metier/correction/reference';
 import { debloquer, exempleDifferent, reduireA } from '../src/metier/exercices/aide';
 import { combinaisonPossible, combinerExercices, genererExercice, verifierExercice } from '../src/metier/exercices/generation';
 import { MODELES, modeleDe } from '../src/metier/exercices/modeles';
 import type { Exercice } from '../src/metier/exercices/types';
 import { valeur } from '../src/metier/montants';
+import { occurrences } from '../src/metier/suivi/erreurs';
 import { creerSauvegarde } from '../src/sauvegarde/export';
 import { appliquerRestauration, ouvrirSauvegarde, preparerRestauration } from '../src/sauvegarde/restauration';
 import { navigateurVierge } from './outils';
@@ -203,6 +204,10 @@ describe('essais et erreurs', () => {
     const { id, enregistreur } = contexte;
     const exercice = { ...capital(), origine: 'cours' as const, generation: undefined };
     const essai = await commencer(enregistreur, exercice, { mode: 'autonome' });
+    const { travail } = (await chargerEssai(id, essai))!;
+    const contenu = structuredClone(travailDeReference(exercice));
+    contenu.elements.find((e): e is TableauReponses => e.type === 'reponses')!.valeurs.capital = '1,00';
+    enregistreur.programmer({ type: 'mettre', magasin: 'travaux', valeur: { ...travail, contenu } as { id: string } });
     await new Promise((r) => setTimeout(r, 5));
     await noterCorrigeLu(id, exercice.id);
     await terminer(id, enregistreur, essai);
@@ -226,6 +231,79 @@ describe('essais et erreurs', () => {
     const fini = (await chargerEssai(id, essai))!;
     expect(fini.tentative.termineeLe).toBe(echeance);
     expect((await chargerSuivi(id)).erreurs.every((e) => e.historique.length === 1)).toBe(true);
+  });
+
+  it('n’ajoute rien à Mes erreurs pour un essai vide, abandonné, recommencé ou validé plusieurs fois', async () => {
+    const contexte = await preparer();
+    const { id, enregistreur } = contexte;
+    const vide = await commencer(enregistreur, capital(), { mode: 'autonome' });
+    await terminer(id, enregistreur, vide);
+    await terminer(id, enregistreur, vide);
+    const examen = await commencer(enregistreur, capital(), { mode: 'examen', minutes: 10 });
+    await terminer(id, enregistreur, examen);
+    await commencer(enregistreur, capital(), { mode: 'autonome' }); // abandonné
+    const suivi = await chargerSuivi(id);
+    expect(suivi.erreurs).toEqual([]);
+    expect(suivi.resultats.size).toBe(0);
+    expect(suivi.tentatives).toHaveLength(3);
+    // Une vraie erreur reste, même si l'exercice est ensuite recommencé puis validé vide.
+    await essayer(contexte, capital(), 'capital');
+    await terminer(id, enregistreur, await commencer(enregistreur, capital(), { mode: 'autonome' }));
+    const [erreur] = (await chargerSuivi(id)).erreurs;
+    expect(erreur).toMatchObject({ etat: 'aCorriger' });
+    expect(erreur!.historique).toHaveLength(1);
+  });
+
+  it('ne compte pas une seconde fois une erreur laissée telle quelle dans une reprise', async () => {
+    const contexte = await preparer();
+    const origine = (await chargerEssai(contexte.id, await essayer(contexte, capital(), 'capital')))!;
+    const reprise = await commencer(contexte.enregistreur, capital(), { mode: 'autonome', origine });
+    await terminer(contexte.id, contexte.enregistreur, reprise);
+    const [erreur] = (await chargerSuivi(contexte.id)).erreurs;
+    expect(erreur!.tentativeId).toBe(reprise);
+    expect(erreur!.historique).toHaveLength(1);
+  });
+
+  it('range à part les réponses vides comptées par une ancienne version, sans rien effacer', async () => {
+    const contexte = await preparer();
+    const { id, enregistreur } = contexte;
+    const vraie = await essayer(contexte, capital(), 'capital');
+    const vide = await commencer(enregistreur, capital(), { mode: 'autonome' });
+    await terminer(id, enregistreur, vide);
+    // Données telles que les écrivait la version 0.5.1.
+    const { corrections, erreurs } = await chargerSuivi(id);
+    const ancienne = corrections.get(vide)!;
+    const fausses = ancienne.nonFaits!;
+    const { nonFaits: _a, ...vraieCorrection } = corrections.get(vraie)!;
+    const { nonFaits: _b, ...videCorrection } = ancienne;
+    const reelle = erreurs[0]!;
+    const evenement = { type: 'commise' as const, le: '2026-12-28T10:00:00.000Z', tentativeId: vide };
+    const operations: Operation[] = [
+      { type: 'mettre', magasin: 'corrections', valeur: vraieCorrection as { id: string } },
+      { type: 'mettre', magasin: 'corrections', valeur: { ...videCorrection, points: ancienne.points.map((p) => (p.etat === 'absent' ? { ...p, etat: 'faux' } : p)), erreurs: fausses } as { id: string } },
+      ...fausses.map((constat): Operation => {
+        const idErreur = `${capital().famille}|${constat.cle}`;
+        const avant = idErreur === reelle.id ? reelle.historique : [];
+        return { type: 'mettre', magasin: 'erreurs', valeur: { ...reelle, id: idErreur, constat, tentativeId: vide, historique: [...avant, evenement] } as { id: string } };
+      }),
+    ];
+    await appliquerOperations(id, operations);
+    const travaux = await lister('travaux', id);
+    const note = noter((await chargerSuivi(id)).corrections.get(vide)!);
+    expect((await chargerSuivi(id)).erreurs).toHaveLength(fausses.length);
+
+    await reclasserReponsesVides(id);
+    const apres = await chargerSuivi(id);
+    expect(apres.erreurs).toHaveLength(fausses.length);
+    const restantes = apres.erreurs.filter((e) => e.etat !== 'ecartee');
+    expect(restantes).toHaveLength(1);
+    expect(restantes[0]).toMatchObject({ etat: 'aCorriger', tentativeId: vraie, constat: { reponse: '1,00' } });
+    expect(restantes[0]!.historique).toHaveLength(2);
+    expect(occurrences(restantes[0]!)).toBe(1);
+    expect(noter(apres.corrections.get(vide)!)).toEqual(note);
+    expect(await lister('travaux', id)).toEqual(travaux);
+    await reclasserReponsesVides(id);
+    expect((await chargerSuivi(id)).erreurs).toEqual(apres.erreurs);
   });
 
   it('sépare favoris et à refaire, et retrouve un exercice généré', async () => {

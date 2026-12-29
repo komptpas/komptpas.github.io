@@ -139,6 +139,8 @@ function Catalogue({ suivi, categorie }: { suivi: Suivi; categorie: Categorie })
       (!filtres.statut || (filtres.statut === 'aRefaire' ? e.aRefaire : e.statut === filtres.statut)),
   );
   const chapitres = matieres.filter((m) => !filtres.matiere || m.id === filtres.matiere).flatMap((m) => m.chapitres);
+  // B1 et B2 ont chacun un chapitre 1 : le niveau évite de les confondre.
+  const niveauDe = (id: string) => (matieres.length > 1 ? `${matieres.find((m) => m.chapitres.some((c) => c.id === id))!.niveau} · ` : '');
   const utiles = chapitres.filter((c) => toutes.some((e) => e.chapitreIds.includes(c.id)));
   const competences = utiles.filter((c) => !filtres.chapitre || c.id === filtres.chapitre).flatMap((c) => c.notions.flatMap((n) => n.competences));
   const changer = (cle: keyof typeof filtres) => (valeur: string) =>
@@ -148,8 +150,8 @@ function Catalogue({ suivi, categorie }: { suivi: Suivi; categorie: Categorie })
       {categorie === 'combine' && <Composer suivi={suivi} />}
       <div className="filtres" role="group" aria-label="Filtres">
         <Filtre nom="Niveau" valeur={filtres.niveau} changer={changer('niveau')} options={[...new Set(toutes.map((e) => e.niveau))].map((n) => [n, n])} />
-        <Filtre nom="Matière" valeur={filtres.matiere} changer={changer('matiere')} options={matieres.map((m) => [m.id, m.titre])} />
-        <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={utiles.map((c) => [c.id, `${c.numero}. ${c.titre}`])} />
+        <Filtre nom="Matière" valeur={filtres.matiere} changer={changer('matiere')} options={matieres.map((m) => [m.id, `${m.niveau} · ${m.titre}`])} />
+        <Filtre nom="Chapitre" valeur={filtres.chapitre} changer={changer('chapitre')} options={utiles.map((c) => [c.id, `${niveauDe(c.id)}${c.numero}. ${c.titre}`])} />
         <Filtre nom="Compétence" valeur={filtres.competence} changer={changer('competence')} options={competences.filter((c) => toutes.some((e) => e.competences.includes(c.id))).map((c) => [c.id, c.intitule])} />
         <Filtre nom="Difficulté" valeur={filtres.difficulte} changer={changer('difficulte')} options={Object.entries(NIVEAUX_DIFFICULTE)} />
         <Filtre nom="Origine" valeur={filtres.origine} changer={changer('origine')} options={[['cours', 'Cours'], ['genere', 'Généré']]} />
@@ -286,7 +288,9 @@ export function resumeEssai(tentative: Tentative, suivi: Suivi) {
   const correction = suivi.corrections.get(tentative.id);
   if (!correction) return 'Terminé';
   const erreurs = correction.erreurs.length === 0 ? 'aucune erreur' : correction.erreurs.length === 1 ? '1 erreur' : `${correction.erreurs.length} erreurs`;
-  return tentative.mode === 'examen' ? `${String(noter(correction).surVingt).replace('.', ',')}/20, ${erreurs}` : `Terminé, ${erreurs}`;
+  const vides = correction.nonFaits?.length ?? 0;
+  const resume = `${erreurs}${vides > 0 ? `, ${vides} ${vides > 1 ? 'points non faits' : 'point non fait'}` : ''}`;
+  return tentative.mode === 'examen' ? `${String(noter(correction).surVingt).replace('.', ',')}/20, ${resume}` : `Terminé, ${resume}`;
 }
 
 export function ListeEssais({ essais, suivi }: { essais: Tentative[]; suivi: Suivi }) {

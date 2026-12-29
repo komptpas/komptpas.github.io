@@ -221,6 +221,7 @@ class Controle {
     }
     exiger(liste(s.travaux, ou).every((t) => ['journal', 'comptes', 'bilan'].includes(t as string)), `${ou}.travaux`);
     exiger(typeof s.numerosExiges === 'boolean', `${ou}.numerosExiges`);
+    if (s.tolerance !== undefined) exiger([1, 2, 3, 4, 5].includes(s.tolerance as number), `${ou}.tolerance`);
     if (s.competenceSolde !== undefined) texte(s.competenceSolde, ou);
     if ((s.travaux as string[]).includes('bilan')) {
       const b = objet(s.competencesBilan, `${ou}.competencesBilan`);

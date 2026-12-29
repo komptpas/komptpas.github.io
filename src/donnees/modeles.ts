@@ -105,13 +105,16 @@ export interface CorrectionEnregistree extends Correction {
 
 export interface EvenementErreur {
   type: 'commise' | 'solutionVue' | 'corrigee';
+  /** Vrai quand rien n'avait été écrit : compté à tort avant la version 0.5.2, conservé pour mémoire. */
+  nonFait?: boolean;
   le: string;
   tentativeId: string;
 }
 
 export interface ErreurEtudiant {
   id: string;
-  etat: 'aCorriger' | 'corrigee';
+  /** « ecartee » : seulement des réponses vides, comptées à tort avant la version 0.5.2. Rien n'est effacé. */
+  etat: 'aCorriger' | 'corrigee' | 'ecartee';
   famille: string;
   /** Exercice où l'erreur a été commise la dernière fois. */
   exercice: Exercice;

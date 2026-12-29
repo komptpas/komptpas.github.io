@@ -49,7 +49,10 @@ function DetailCorrection({ id }: { id: string }) {
   const examen = tentative.mode === 'examen';
   const note = noter(correction);
   const justes = correction.points.filter((p) => p.etat === 'juste');
-  const solutionVisible = correction.erreurs.length === 0 || correction.erreurs.every((e) => (correction.revele[e.cle] ?? 0) >= 3);
+  const vides = correction.nonFaits ?? [];
+  const constats = [...correction.erreurs, ...vides];
+  const rienFait = vides.length > 0 && !correction.points.some((p) => p.etat === 'juste' || p.etat === 'faux');
+  const solutionVisible = constats.every((e) => (correction.revele[e.cle] ?? 0) >= 3);
   const agir = (action: () => Promise<unknown>) => action().catch((cause) => setErreur(messageErreur(cause)));
   const avancer = (etape: number, cle?: string) => agir(async () => {
     await devoiler(profil.id, correction, etape, cle);
@@ -76,12 +79,14 @@ function DetailCorrection({ id }: { id: string }) {
             <span className="note-examen">{String(note.surVingt).replace('.', ',')}/20</span> soit {note.pourcentage} % ({note.obtenus} {note.obtenus > 1 ? 'points' : 'point'} sur {note.total})
           </p>
         )}
-        {correction.erreurs.length === 0 ? (
+        {constats.length === 0 ? (
           <Message type="reussite">Ton travail est entièrement juste.</Message>
+        ) : rienFait ? (
+          <p>Tu n'as encore rien rempli. Aucune erreur n'est comptée.</p>
         ) : (
           <p>
             {justes.length > 0 && `${justes.length} ${justes.length > 1 ? 'éléments sont justes' : 'élément est juste'}. `}
-            {correction.erreurs.length === 1 ? 'Il y a une erreur à comprendre.' : `Il y a ${correction.erreurs.length} erreurs à comprendre, dans l'ordre de résolution.`}
+            {correction.erreurs.length === 0 ? "Il n'y a aucune erreur dans ce que tu as fait." : correction.erreurs.length === 1 ? 'Il y a une erreur à comprendre.' : `Il y a ${correction.erreurs.length} erreurs à comprendre, dans l'ordre de résolution.`}
           </p>
         )}
         <Classement exercice={exercice} suivi={suivi} recharger={recharger} />
@@ -102,6 +107,18 @@ function DetailCorrection({ id }: { id: string }) {
           {correction.erreurs.map((e, i) => (
             <FicheErreur key={e.cle} constat={e} etape={correction.revele[e.cle] ?? 0} premiere={i === 0 && correction.erreurs.length > 1} avancer={(etape) => (etape >= 3 ? voirSolution() : void avancer(etape, e.cle))} />
           ))}
+        </section>
+      )}
+
+      {vides.length > 0 && (
+        <section>
+          <h2>Pas encore fait ({vides.length})</h2>
+          <p>Tu n'as rien écrit pour ces points. Ils ne sont pas ajoutés à tes erreurs{examen && ', mais ils ne rapportent pas de point'}.</p>
+          <ul className="cours-liste">
+            {vides.map((c) => (
+              <li key={c.cle}>{c.element}</li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -144,9 +161,9 @@ function DetailCorrection({ id }: { id: string }) {
       <section>
         <h2>Et maintenant ?</h2>
         <div className="actions">
-          {correction.erreurs.length > 0 && (
+          {constats.length > 0 && (
             <button className="bouton principal" onClick={() => void reprendre()}>
-              Corriger mon travail
+              {correction.erreurs.length > 0 ? 'Corriger mon travail' : 'Continuer mon travail'}
             </button>
           )}
           {exercice.generation && (

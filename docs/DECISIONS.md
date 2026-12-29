@@ -61,6 +61,9 @@
 
 ## Choix par défaut, modifiables
 
+- Une case vide n'est jamais une erreur. Elle le devient seulement si elle fausse une réponse écrite ensuite.
+- Deux sauvegardes ne sont jamais fusionnées : la seconde se restaure dans un nouveau profil, à côté du premier.
+- Quand le syllabus ne permet pas de trancher, le corrigé accepte les réponses défendables et l'explique ; il ne choisit pas un montant absent.
 - Mac et Windows ont la même importance. Tout ce qui change d'un appareil à l'autre est dans `src/interface/appareil.ts`.
 - Safari peut effacer les données d'un site après 7 jours sans clic ni frappe (documentation de WebKit). Le site le signale dans Safari et conseille Chrome, Edge ou Firefox.
 - La restauration crée un nouveau profil ; remplacer un profil demande une confirmation.

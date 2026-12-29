@@ -80,6 +80,8 @@ export interface Resolution {
   /** Absent : les soldes ne sont pas demandés. */
   competenceSolde?: string;
   numerosExiges: boolean;
+  /** Écart d'arrondi accepté, en centimes, quand plusieurs façons d'arrondir sont défendables. */
+  tolerance?: number;
 }
 
 export type Origine = 'cours' | 'genere' | 'combinaison';

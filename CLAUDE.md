@@ -21,4 +21,4 @@ Site pédagogique de comptabilité belge (B1/B2), en ligne sur https://komptpas.
 - Ne supprimer, reporter ou simplifier aucune fonctionnalité sans le signaler.
 
 ## Attendu de l'étudiant, sans bloquer
-Syllabus B2, « Comptabilité - complété », exercices de synthèse. Les exercices 6.5 et 6.11 du B1 sont ambigus : à demander au professeur.
+Le syllabus B2 et « Comptabilité - complété » (B1, non validé par le professeur : une source à vérifier) sont reçus. À demander au professeur : montant de la traite n° 7 et TVA du transport (7.5) en B1, exercice 5.5 B en B2, numéros de comptes et arrondi ONSS attendus.

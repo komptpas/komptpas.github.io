@@ -39,14 +39,17 @@ export interface PointControle {
   /**
    * « consequence » : travail cohérent avec une erreur précédente, donc pas compté à nouveau.
    * « neutre » : travail absent à cause d'une erreur précédente ; il n'apporte ni ne retire de point.
+   * « absent » : rien n'a été écrit. Le point n'est pas obtenu, mais ce n'est pas une erreur.
    */
-  etat: 'juste' | 'faux' | 'consequence' | 'neutre';
+  etat: 'juste' | 'faux' | 'consequence' | 'neutre' | 'absent';
 }
 
 export interface Correction {
   points: PointControle[];
   /** Dans l'ordre de résolution : la première est l'erreur à regarder d'abord. */
   erreurs: Constat[];
+  /** Ce qui n'a pas été rempli : montré dans la correction, jamais suivi comme une erreur. Absent des corrections d'avant la version 0.5.2. */
+  nonFaits?: Constat[];
   /** Présentation et libellés : jamais comptés comme des erreurs. */
   remarques: string[];
 }

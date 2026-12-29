@@ -105,6 +105,28 @@ export async function appliquerRestauration(prete: RestaurationPrete, destinatio
   return { ...nouveau, etat: 'actif' };
 }
 
+export interface Ecarts {
+  /** Essais et notes du profil qui n'existent pas dans la sauvegarde. */
+  absents: number;
+  /** Essais et notes modifiés dans le profil depuis la sauvegarde. */
+  plusRecents: number;
+  documentsAbsents: number;
+}
+
+/** Ce que l'étudiant perdrait en remplaçant ce profil par la sauvegarde. Lecture seule : rien n'est fusionné. */
+export async function comparerAuProfil(prete: RestaurationPrete, profilId: string): Promise<Ecarts> {
+  const actuel = await photographier(profilId);
+  const sauves = new Map(prete.contenu.enregistrements.map(({ magasin, valeur }) => [`${magasin}/${valeur.id}`, valeur]));
+  const travaux = actuel.enregistrements.filter(({ magasin }) => magasin === 'tentatives' || magasin === 'notes');
+  const absent = ({ magasin, valeur }: (typeof actuel.enregistrements)[number]) => !sauves.has(`${magasin}/${valeur.id}`);
+  const date = (valeur: object | undefined) => (['modifieeLe', 'modifieLe'] as const).map((c) => (valeur as Record<string, unknown>)?.[c]).find((d) => typeof d === 'string') as string | undefined;
+  return {
+    absents: travaux.filter(absent).length,
+    plusRecents: travaux.filter((t) => !absent(t) && (date(t.valeur) ?? '') > (date(sauves.get(`${t.magasin}/${t.valeur.id}`)) ?? '')).length,
+    documentsAbsents: actuel.enregistrements.filter((e) => (e.magasin === 'documents' || e.magasin === 'contenus') && absent(e)).length,
+  };
+}
+
 function verifierVersions({ entete }: Prelude) {
   if (
     entete.versionFormat > VERSION_FORMAT ||
