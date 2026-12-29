@@ -2,10 +2,11 @@
  * Refuse la publication si un contenu privé ou personnel se trouve dans le projet ou dans le site construit.
  *
  *   node scripts/verifier-publication.mjs
- *   node scripts/verifier-publication.mjs ../contenus-prives/comptabilite-b1.kpcours
+ *   node scripts/verifier-publication.mjs ../contenus-prives/comptabilite-b1.kpcours ../contenus-prives/comptabilite-b2.kpcours
  *
  * Les textes privés sont reconnus par leur empreinte, sans le fichier privé, qui ne quitte pas l'étudiant.
- * Avec ce fichier, ils sont aussi cherchés mot à mot. Pour renouveler les empreintes : ajouter --empreintes.
+ * Avec ces fichiers, ils sont aussi cherchés mot à mot. Pour compléter les empreintes : ajouter --empreintes.
+ * Les anciennes empreintes sont gardées : un texte retiré d'un cours reste privé.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -65,19 +66,18 @@ for (const [f, contenu] of publies) {
   }
 }
 
-const prive = process.argv.slice(2).find((a) => !a.startsWith('--'));
-if (prive) {
+const prives = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+if (prives.length > 0) {
   const phrases = new Set();
   const visiter = (v, cle) => {
     if (typeof v === 'string') {
       if (['texte', 'titre', 'consigne', 'methode'].includes(cle) && v.length >= 45) phrases.add(normal(JSON.stringify(v).slice(1, -1)));
     } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) visiter(x, Array.isArray(v) ? cle : k);
   };
-  const paquet = JSON.parse(readFileSync(prive, 'utf8'));
   // Les exercices seulement : un chapitre privé peut reprendre un texte publié par KOMPT'PAS.
-  for (const m of paquet.matieres) for (const c of m.chapitres) for (const e of c.exercices ?? []) visiter(e.enonce, '');
+  for (const prive of prives) for (const m of JSON.parse(readFileSync(prive, 'utf8')).matieres) for (const c of m.chapitres) for (const e of c.exercices ?? []) visiter(e.enonce, '');
   for (const p of phrases) for (const [f, contenu] of publies) if (contenu.includes(p)) defauts.push(`${f} : texte du fichier privé « ${p.slice(0, 50)}… »`);
-  if (process.argv.includes('--empreintes')) writeFileSync(EMPREINTES, `${JSON.stringify([...phrases].map(empreinte).sort(), null, 1)}\n`);
+  if (process.argv.includes('--empreintes')) writeFileSync(EMPREINTES, `${JSON.stringify([...new Set([...connues, ...[...phrases].map(empreinte)])].sort(), null, 1)}\n`);
   else if ([...phrases].some((p) => !connues.has(empreinte(p)))) defauts.push(`${EMPREINTES} : à renouveler avec --empreintes`);
   console.log(`${phrases.size} textes privés cherchés dans ${publies.length} fichiers.`);
 }
