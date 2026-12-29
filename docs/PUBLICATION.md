@@ -48,4 +48,4 @@ La branche `code` contient le projet. La branche `main` contient le site constru
 - Le code envoyé dans un dépôt public est visible aussi, y compris ces documents.
 - GitHub Pages ne permet pas d'envoyer des en-têtes de sécurité. Les règles sont donc écrites dans la page : elles bloquent les contacts extérieurs, mais ne peuvent pas interdire à un autre site d'afficher KOMPT'PAS dans un cadre.
 - Pour un autre hébergeur, il suffit de déposer le contenu de `dist`.
-- Pour revenir en arrière, republier la version précédente, sauf si la version des données a augmenté entre-temps.
+- Pour revenir en arrière, republier la version précédente grâce à son étiquette (`v0.5.2` avant la 0.6.0), sauf si la version des données a augmenté entre-temps. Les versions sont décrites dans [JOURNAL.md](JOURNAL.md).
